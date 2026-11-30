@@ -1,4 +1,4 @@
-// 月底結帳統計表（仿 十甲發報表 樞紐表：A4 直式，每頁重複表頭，最後一列總計）
+// 月底結帳統計表（仿 十甲發報表 樞紐表：A4 直式，單一表格連續列印，表頭在新頁重複，列不拆半，最後一列總計）
 (function(G){
 const COLS=[['總租金',o=>o.rent.mon],['總清潔費',o=>o.rent.clean],['總停車',o=>o.rent.park],['總冰庫',o=>o.rent.ice],['總臨租',o=>o.rent.day],['總電費',o=>o.elec],['總水費',o=>o.water],['總本月應收',o=>o.due],['總本月已收',o=>o.paid],['加總 - 本月餘款',o=>o.bal]];
 const e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -6,12 +6,11 @@ const n=v=>String(Math.round(+v||0));
 function rows(D,y,m){const R=MarketCalc.compute(D,y,m).filter(o=>o.ar);// 與報表相同：只列本月應收≠0（含臨時攤）
   R.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
   const T=COLS.map(c=>R.reduce((s,o)=>s+(+c[1](o)||0),0));return {R,T};}
-const PER=62;
 function html(D,y,m){const {R,T}=rows(D,y,m);const H=`<tr><th>編號</th><th>負責人</th>${COLS.map(c=>`<th>${c[0]}</th>`).join('')}</tr>`;
   const tr=o=>`<tr><td class="id">${e(o.id)}</td><td>${e(o.name)}</td>${COLS.map(c=>`<td>${n(c[1](o))}</td>`).join('')}</tr>`;
   const tot=`<tr class="tot"><td>總計</td><td></td>${T.map(v=>`<td>${n(v)}</td>`).join('')}</tr>`;
-  let pg=[];for(let i=0;i<R.length;i+=PER)pg.push(R.slice(i,i+PER));if(!pg.length)pg=[[]];
-  const body=pg.map((p,i)=>`<div class="cl-pg">${i==0?`<div class="cl-ttl">${y}年${m}月</div><div class="cl-flt"><span>應繳款</span><span>應收</span></div>`:''}<table class="cl-t">${H}${p.map(tr).join('')}${i==pg.length-1?tot:''}</table></div>`).join('');
+  // 單一表格連續排版：不要每 N 列強制換頁（A4 實際列數不足時會留下大片空白）
+  const body=`<div class="cl-pg"><div class="cl-ttl">${y}年${m}月</div><div class="cl-flt"><span>應繳款</span><span>應收</span></div><table class="cl-t"><thead>${H}</thead><tbody>${R.map(tr).join('')}${tot}</tbody></table></div>`;
   return {body,T,count:R.length};}
 const CSS=`.cl-pg{background:#fff;color:#000;font:9px "Microsoft JhengHei","PMingLiU",sans-serif;width:190mm;margin:0 auto 10px}
 .cl-ttl{width:40mm;margin:0 auto 2mm;text-align:center;font-size:13px;border:1px solid #888;background:#fff2cc}
@@ -19,7 +18,7 @@ const CSS=`.cl-pg{background:#fff;color:#000;font:9px "Microsoft JhengHei","PMin
 .cl-t{border-collapse:collapse;width:100%}.cl-t th{font-weight:bold;border-bottom:1px solid #9bb7d4;background:#dde9f6;text-align:right;padding:0 3px;white-space:nowrap}
 .cl-t th:nth-child(-n+2),.cl-t td:nth-child(-n+2){text-align:left}.cl-t td{text-align:right;padding:0 3px;line-height:1.25;white-space:nowrap}
 .cl-t td.id{font-weight:bold;background:#dde9f6}.cl-t tr.tot td{font-weight:bold;border-top:1px solid #9bb7d4;background:#dde9f6}
-@media print{@page{size:A4 portrait;margin:10mm}body *{visibility:hidden}#clprint,#clprint *{visibility:visible}#clprint{position:absolute;left:0;top:0}body[data-pr=jl] #clprint,body[data-pr=jl] #clprint *,body[data-pr=bl] #clprint,body[data-pr=bl] #clprint *,body[data-pr=ar] #clprint,body[data-pr=ar] #clprint *{display:none}.cl-pg{margin:0;page-break-after:always}.cl-pg:last-child{page-break-after:auto}}`;
+@media print{@page{size:A4 portrait;margin:10mm}body *{visibility:hidden}#clprint,#clprint *{visibility:visible}#clprint{position:absolute;left:0;top:0}body[data-pr=jl] #clprint,body[data-pr=jl] #clprint *,body[data-pr=bl] #clprint,body[data-pr=bl] #clprint *,body[data-pr=ar] #clprint,body[data-pr=ar] #clprint *{display:none}.cl-pg{margin:0;page-break-after:auto;break-after:auto}.cl-t thead{display:table-header-group}.cl-t tr{page-break-inside:avoid;break-inside:avoid}}`;
 function render(o){const {D,el}=o;let y=o.Y,m=o.M;
   const yrs=[...new Set(D.meters.map(r=>+r[1]).concat(D.rents.map(r=>Math.floor(r[0]/100))).concat([y]))].filter(x=>x>100).sort();
   let arA='',arS='id';const draw=()=>{const h=html(D,y,m),ua=SJFUnpaid.html(D,y,m,{area:arA,sort:arS});el.innerHTML=`<style>${CSS}${SJFLedger.CSS}${SJFBills.CSS}${SJFUnpaid.CSS}</style><div class="card noprint"><b>月底結帳統計表</b>　
