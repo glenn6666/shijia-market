@@ -30,8 +30,8 @@ function eDisc(s,y,m,elec){if(!s||!(+s.eDisc>0))return 0;if(s.eDiscFrom&&y*100+m
 function isEFree(s,y,m){if(!s||!+s.eFree)return false;if(s.eFreeFrom&&y*100+m<+s.eFreeFrom)return false;return true;}
 // 用水不另計費（暫時不計水費等）：保留度數，水費應收＝0（含固定加收）；wFreeFrom＝自帳單年月起
 function isWFree(s,y,m){if(!s||!+s.wFree)return false;if(s.wFreeFrom&&y*100+m<+s.wFreeFrom)return false;return true;}
-// 固定加收水費：wExtra 元，wExtraFrom／wExtraTo＝帳單年月起迄；wExtraFreq：'m'＝每月，'h'＝每年 4、10 月（與預設水錶抄表月一致）
-const WXFQ={m:'每月',h:'每年 4、10 月'},WXFQM={m:null,h:[4,10]};
+// 固定加收水費：wExtra 元，wExtraFrom／wExtraTo＝帳單年月起迄；wExtraFreq：'m'＝每月，'h'＝每年 4、10 月，'h5'＝每年 5、11 月
+const WXFQ={m:'每月',h:'每年 4、10 月',h5:'每年 5、11 月'},WXFQM={m:null,h:[4,10],h5:[5,11]};
 function wExtra(s,y,m){if(!s||!(+s.wExtra>0))return 0;const ymk=y*100+m;if(s.wExtraFrom&&ymk<+s.wExtraFrom)return 0;if(s.wExtraTo&&ymk>+s.wExtraTo)return 0;
   const fq=s.wExtraFreq||'m',months=WXFQM[fq];if(months&&!months.includes(+m))return 0;return +s.wExtra;}
 function isTmp(s){return !!(s&&(+s.tmp||/^臨時/.test(String(s.id||''))));}
