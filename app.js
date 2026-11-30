@@ -248,19 +248,26 @@ function editStall(o,newId){const r=o?o.rent:{};const ymd=Y*100+M;const SS=(o&&D
   $('#modal').hidden=true;await saveLocal();toast('已儲存（只存在這台裝置）');};}
 // ── 繳費登記
 let pyQ='',pyAll=false,pyPg=0;
-function payForm(o,amt){const today=new Date().toISOString().slice(0,10);const BP=(B.lk.paym||[]).find(x=>/票據/.test(x))||'票據';
- openM(`<h2>登記繳費／銷帳</h2><p class="muted">銷帳年月＝這筆錢沖哪個月的帳（本月已收依此歸月）。同一次同時收現金＋票據：兩個金額都填，會存成兩筆（報表分開計）。</p><div class="form">${F('p-st','攤位編號',o?o.id:'')}${F('p-nm','租客姓名',o?o.name:'')}${F('p-y','銷帳(年)',Y,'number')}${F('p-m','銷帳(月)',M,'number')}
- ${F('p-d','繳費日期',today,'date')}${F('p-item','繳款項目','不分項目 月結款',null,B.lk.items)}${F('p-amt','實收/退金額（退款填負數）',amt!=null?amt:(o&&o.bal>0?o.bal:''),'number')}${F('p-paym','付款方式','現金',null,B.lk.paym)}
- ${F('p-camt','另收票據金額（同時現金＋票據才填）','','number')}${F('p-bill','票據編號','')}${F('p-bdue','票據到期日','','date')}${F('p-inv','發票','',null,['','開發票'])}${F('p-who','經手人','')}${F('p-memo','備註','')}</div><datalist id="stl">${R.map(x=>`<option value="${esc(x.id)}">`).join('')}</datalist>
+function isoD(s){const m=/^(\d{4})[/\-](\d{1,2})[/\-](\d{1,2})$/.exec(String(s||'').trim());return m?m[1]+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[3]).padStart(2,'0'):'';}
+function payForm(o,amt,edit){const today=new Date().toISOString().slice(0,10);const BP=(B.lk.paym||[]).find(x=>/票據/.test(x))||'票據';
+ const ed=edit||null,d0=ed?(isoD(ed.d)||today):today;
+ openM(`<h2>${ed?'編輯繳費':'登記繳費／銷帳'}</h2><p class="muted">${ed?'修改這筆已登記的繳費（日期、金額、付款方式、票據編號／到期日、備註等都可改）。儲存後會寫入修改紀錄，可在「修改紀錄」還原。':'銷帳年月＝這筆錢沖哪個月的帳（本月已收依此歸月）。同一次同時收現金＋票據：兩個金額都填，會存成兩筆（報表分開計）。'}</p><div class="form">${F('p-st','攤位編號',ed?ed.st:(o?o.id:''))}${F('p-nm','租客姓名',ed?ed.nm:(o?o.name:''))}${F('p-y','銷帳(年)',ed?ed.y:Y,'number')}${F('p-m','銷帳(月)',ed?ed.m:M,'number')}
+ ${F('p-d','繳費日期',d0,'date')}${F('p-item','繳款項目',ed?(ed.item||'不分項目 月結款'):'不分項目 月結款',null,B.lk.items)}${F('p-amt','實收/退金額（退款填負數）',ed!=null?ed.amt:(amt!=null?amt:(o&&o.bal>0?o.bal:'')),'number')}${F('p-paym','付款方式',ed?(ed.pay||'現金'):'現金',null,B.lk.paym)}
+ ${ed?'':F('p-camt','另收票據金額（同時現金＋票據才填）','','number')}${F('p-bill','票據編號',ed?ed.bill||'':'')}${F('p-bdue','票據到期日',ed?isoD(ed.bdue):'','date')}${F('p-inv','發票',ed?ed.inv||'':'',null,['','開發票'])}${F('p-who','經手人',ed?ed.who||'':'')}${F('p-memo','備註',ed?ed.memo||'':'')}</div><datalist id="stl">${R.map(x=>`<option value="${esc(x.id)}">`).join('')}</datalist>
  <div id="p-crw" class="warn" style="display:none;margin:8px 0"><label style="font-size:14px"><input type="checkbox" id="p-cr" style="width:auto"> <span id="p-crt"></span></label></div>
  <div class="row"><button id="p-save">儲存到這台裝置</button><span class="muted" id="p-hint"></span></div>`);
  const ymOk=()=>+V('p-y')==Y&&+V('p-m')==M,tot=()=>(+V('p-amt')||0)+(+V('p-camt')||0);
  const over=()=>{const x=byId[U(V('p-st'))];if(!x||!ymOk())return 0;const ex=tot()-Math.max(+x.bal||0,0);return ex>0?ex:0;};
  const nym=()=>{const y=+V('p-y'),m=+V('p-m');return m==12?[y+1,1]:[y,m+1];};
  $('#p-st').setAttribute('list','stl');const hint=()=>{const x=byId[U(V('p-st'))];if(x){if(!V('p-nm')||document.activeElement.id=='p-st')$('#p-nm').value=x.name;$('#p-hint').textContent=`${ymTxt()} 應收 ${fmt(x.due)}，已收 ${fmt(x.paid)}，餘款 ${fmt(x.bal)}，這次合計 ${fmt(tot())}`;}else $('#p-hint').textContent='查無此攤位';
-  const ex=over(),[ny,nm]=nym();$('#p-crw').style.display=ex>0?'':'none';$('#p-crt').textContent=`溢收 ${fmt(ex)} 元：勾選＝轉成 ${ny}/${nm} 的預收款，扣下個月帳單；不勾＝全部算本月`;};
- ['p-st','p-amt','p-camt','p-y','p-m'].forEach(i=>$('#'+i).oninput=hint);hint();
- $('#p-save').onclick=async()=>{if(!byId[U(V('p-st'))])return alert('查無此攤位');if(V('p-amt')===''&&V('p-camt')==='')return alert('請填金額');
+  const box=$('#p-crw');if(ed||!box)return;const ex=over(),[ny,nm]=nym();box.style.display=ex>0?'':'none';$('#p-crt').textContent=`溢收 ${fmt(ex)} 元：勾選＝轉成 ${ny}/${nm} 的預收款，扣下個月帳單；不勾＝全部算本月`;};
+ ['p-st','p-amt','p-camt','p-y','p-m'].forEach(i=>{const el=$('#'+i);if(el)el.oninput=hint;});hint();
+ $('#p-save').onclick=async()=>{if(!byId[U(V('p-st'))])return alert('查無此攤位');
+  if(ed){if(V('p-amt')==='')return alert('請填金額');
+   const nxt=Object.assign({},ed,{st:V('p-st'),nm:V('p-nm'),y:String(+V('p-y')),m:String(+V('p-m')),d:V('p-d').replace(/-/g,'/'),item:V('p-item'),amt:+V('p-amt')||0,pay:V('p-paym'),bill:V('p-bill'),bdue:V('p-bdue').replace(/-/g,'/'),inv:V('p-inv'),who:V('p-who'),memo:V('p-memo')});
+   L.pay=L.pay||[];const i=L.pay.findIndex(p=>p.k===ed.k);if(i>=0)L.pay[i]=nxt;else L.pay.push(nxt);
+   $('#modal').hidden=true;await saveLocal();toast((syncUrl()?'已更新這筆繳費':'已更新（只存在這台裝置）'));return;}
+  if(V('p-amt')===''&&V('p-camt')==='')return alert('請填金額');
   const camt=+V('p-camt')||0,grp=camt||($('#p-cr').checked&&over()>0)?'G'+Date.now().toString(36):'';
   const mk=(amt,pay,ck)=>({k:'L'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),st:V('p-st'),nm:V('p-nm'),y:String(+V('p-y')),m:String(+V('p-m')),d:V('p-d').replace(/-/g,'/'),item:V('p-item'),amt,pay,bill:ck?V('p-bill'):'',bdue:ck?V('p-bdue').replace(/-/g,'/'):'',inv:V('p-inv'),who:V('p-who'),memo:V('p-memo'),local:1,...(grp?{grp}:{})});
   const main=+V('p-amt')||0,mainCk=/票據/.test(V('p-paym'));let P=[];
@@ -273,15 +280,17 @@ function payForm(o,amt){const today=new Date().toISOString().slice(0,10);const B
   (L.pay=L.pay||[]).push(...P);$('#modal').hidden=true;await saveLocal();toast((syncUrl()?'已登記':'已登記（只存在這台裝置）')+(P.length>1?`，共 ${P.length} 筆`:''));};}
 function pay(){const key=Y+'|'+M;let rows=D.pays.filter(p=>(pyAll||String(p.y)+'|'+String(p.m)==key)&&(!pyQ||U(p.st+p.nm).includes(U(pyQ))));rows=rows.slice().reverse();
  const tot=rows.reduce((a,p)=>a+(+p.amt||0),0),PG=200,pages=Math.ceil(rows.length/PG)||1;if(pyPg>=pages)pyPg=0;
+ const loc=p=>p.local||(L.pay||[]).some(x=>x.k===p.k);
  $('#p-pay').innerHTML=`<div class="card"><div class="row"><button id="py-new">＋ 新增繳費</button><button class="ghost" id="py-bulk">📥 批量繳費匯入</button><input id="pyq" placeholder="攤位／姓名" value="${esc(pyQ)}"><label class="muted"><input type="checkbox" id="pyall" style="width:auto" ${pyAll?'checked':''}> 顯示全部月份</label><button class="ghost" id="pycsv">匯出 CSV</button></div>
- <p class="muted">${pyAll?'全部月份':'銷帳年月 '+ymTxt()}：${rows.length} 筆，合計 ${fmt(tot)}。黃底＝本機新增。</p>
- ${tbl(['銷帳年月','日期','攤位','姓名','繳款項目','實收','付款方式','票據','經手人','備註',''],rows.slice(pyPg*PG,pyPg*PG+PG).map(p=>`<tr class="${p.local?'loc':''}"><td>${esc(p.y)}/${esc(p.m)}</td><td>${esc(p.d)}</td><td>${esc(p.st)}</td><td>${esc(p.nm)}</td><td>${esc(p.item)}</td><td class="n">${fmt(p.amt||0)}</td><td>${esc(p.pay)}</td><td>${esc(p.bill||'')} ${esc(p.bdue||'')}</td><td>${esc(p.who)}</td><td>${esc(p.memo)}</td><td><button class="sm ghost" data-del="${p.k}">刪除</button></td></tr>`))}
+ <p class="muted">${pyAll?'全部月份':'銷帳年月 '+ymTxt()}：${rows.length} 筆，合計 ${fmt(tot)}。黃底＝本機新增或已修改。</p>
+ ${tbl(['銷帳年月','日期','攤位','姓名','繳款項目','實收','付款方式','票據','經手人','備註',''],rows.slice(pyPg*PG,pyPg*PG+PG).map(p=>`<tr class="${loc(p)?'loc':''}"><td>${esc(p.y)}/${esc(p.m)}</td><td>${esc(p.d)}</td><td>${esc(p.st)}</td><td>${esc(p.nm)}</td><td>${esc(p.item)}</td><td class="n">${fmt(p.amt||0)}</td><td>${esc(p.pay)}</td><td>${esc(p.bill||'')} ${esc(p.bdue||'')}</td><td>${esc(p.who)}</td><td>${esc(p.memo)}</td><td style="white-space:nowrap"><button class="sm ghost" data-ed="${esc(p.k)}">編輯</button> <button class="sm ghost" data-del="${esc(p.k)}">刪除</button></td></tr>`))}
  <div class="pager">${pages>1?`<button class="sm ghost" id="pg-">‹</button> 第 ${pyPg+1}/${pages} 頁 <button class="sm ghost" id="pg+">›</button>`:''}</div></div>`;
  $('#py-new').onclick=()=>payForm(null);$('#py-bulk').onclick=bulkPayForm;$('#pyq').onchange=e=>{pyQ=e.target.value;pyPg=0;pay();};$('#pyall').onchange=e=>{pyAll=e.target.checked;pyPg=0;pay();};
  if($('#pg-')){$('#pg-').onclick=()=>{pyPg=Math.max(0,pyPg-1);pay();};$('#pg+').onclick=()=>{pyPg=Math.min(pages-1,pyPg+1);pay();};}
  $('#pycsv').onclick=()=>csv('繳費登記',paySheet(rows));
+ $$('#p-pay [data-ed]').forEach(b=>b.onclick=()=>{const p=D.pays.find(x=>x.k===b.dataset.ed);if(p)payForm(null,null,p);});
  $$('#p-pay [data-del]').forEach(b=>b.onclick=async()=>{const k=b.dataset.del;if(!confirm(k[0]=='L'?'刪除這筆本機新增的繳費？':'這是原試算表的紀錄，刪除只會在這台裝置隱藏它（可在匯出／匯入頁還原）。確定？'))return;
-  if(k[0]=='L')L.pay=L.pay.filter(p=>p.k!=k);else (L.payDel=L.payDel||[]).push(k);await saveLocal();});}
+  if(k[0]=='L'||(L.pay||[]).some(p=>p.k==k))L.pay=(L.pay||[]).filter(p=>p.k!=k);if(k[0]!='L'){L.payDel=L.payDel||[];if(!L.payDel.includes(k))L.payDel.push(k);}await saveLocal();});}
 // ── 水電錶登記
 let mtQ='',mtOnly=true,mtTodo=false;
 function meter(){const [my,mm]=MarketCalc.prevYM(Y,M),[py,pm]=MarketCalc.prevYM(my,mm);

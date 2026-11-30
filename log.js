@@ -7,7 +7,8 @@ const ymd=t=>{const d=new Date(t);return d.getFullYear()*1e4+(d.getMonth()+1)*10
 function render(o){const el=o.el,L=o.L(),P=o.perm(),own=A.isOwner(),op=localStorage.sjf_op||'';
  const lk=(c,k)=>{if(c=='payDel'){const p=(o.B.pays||[]).find(x=>x.k==k);return p?p.st:'';}return '';};
  const log=(L.log||[]).slice().sort((a,b)=>b.t-a.t),undone=new Set(log.filter(e=>e.u).map(e=>e.u));
- const base=e=>{if(e.c!='meter'||(e.o&&e.n))return null;const v=JSON.parse(e.n||e.o||'null');if(!v)return null;const r=(o.B.meters||[]).find(r=>U(r[0])==U(v[0])&&r[1]==v[1]&&r[2]==v[2]);return r?JSON.stringify(r.slice(0,v.length)):null;};
+ const base=e=>{if(e.c=='pay'&&!(e.o&&e.n)){const v=JSON.parse(e.n||e.o||'null');if(!v||!v.k)return null;const p=(o.B.pays||[]).find(x=>x.k==v.k);return p?JSON.stringify(p):null;}
+ const skip=e.c!='meter'||(e.o&&e.n);if(skip)return null;const v=JSON.parse(e.n||e.o||'null');if(!v)return null;const r=(o.B.meters||[]).find(r=>U(r[0])==U(v[0])&&r[1]==v[1]&&r[2]==v[2]);return r?JSON.stringify(r.slice(0,v.length)):null;};
  const desc=e=>{const b=base(e);return !b?A.fields(e):e.o?'改回原表 '+A.fields(Object.assign({},e,{n:b})):'修改原表 '+A.fields(Object.assign({},e,{o:b}));};
  const rows=log.map(e=>Object.assign({st:A.stallOf(e,lk)||''},e));
  const ops=[...new Set(rows.map(e=>e.op))].sort();

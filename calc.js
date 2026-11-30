@@ -12,7 +12,7 @@ function merge(B,L){L=L||{};const D=Object.assign({},B);
   const se=L.stall||{};D.stalls=B.stalls.concat(L.stallNew||[]).map(s=>se[U(s.id)]?Object.assign({},s,se[U(s.id)]):s);
   const rk=new Set((L.rent||[]).map(r=>r[0]+'|'+U(r[1])));D.rents=B.rents.filter(r=>!rk.has(r[0]+'|'+U(r[1]))).concat(L.rent||[]);
   const mk=new Set((L.meter||[]).map(r=>U(r[0])+'|'+r[1]+'|'+r[2]));D.meters=B.meters.filter(r=>!mk.has(U(r[0])+'|'+r[1]+'|'+r[2])).concat(L.meter||[]);
-  const pd=new Set(L.payDel||[]);D.pays=B.pays.filter(p=>!pd.has(p.k)).concat((L.pay||[]).filter(p=>!pd.has(p.k)));
+  const pd=new Set(L.payDel||[]),pk=new Set((L.pay||[]).map(p=>p.k));D.pays=B.pays.filter(p=>!pd.has(p.k)&&!pk.has(p.k)).concat((L.pay||[]).filter(p=>!pd.has(p.k)));
   const jd=new Set(L.jrDel||[]);D.jr=B.jr.filter(p=>!jd.has(p.k)).concat((L.jr||[]).filter(p=>!jd.has(p.k)));
   return D;}
 // 租金：取「年月範圍 ≤ 帳單年月」的最新一筆（當期租金）；若該攤在帳單年月（含）之前沒有任何租金紀錄，月租算 0（水電照算）。

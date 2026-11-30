@@ -7,7 +7,7 @@ const SEP='\u0001',te=new TextEncoder();
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),tob64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // 區塊：資料類別 → 權限區塊
-const SEC={stall:'攤位建檔（含租金、移除／復原）',pay:'繳費登記（含刪除）',meter:'水電錶登記（含拍照）',jr:'日帳流水帳',dep:'已收保證金',ct:'線上合約書'};
+const SEC={stall:'攤位建檔（含租金、移除／復原）',pay:'繳費登記（含編輯、刪除）',meter:'水電錶登記（含拍照）',jr:'日帳流水帳',dep:'已收保證金',ct:'線上合約書'};
 const CAT={stall:'stall',stallNew:'stall',rent:'stall',pay:'pay',payDel:'pay',meter:'meter',photo:'meter',phOk:'meter',jr:'jr',jrDel:'jr',dep:'dep',ct:'ct',perm:'perm'};
 const CLBL={stall:'攤位資料',stallNew:'新增攤位',rent:'租金費率',pay:'繳費',payDel:'刪除原表繳費',meter:'水電錶讀數',photo:'電錶照片',phOk:'本月已拍照（手動勾）',jr:'流水帳',jrDel:'刪除原表流水帳',dep:'保證金',ct:'合約書',perm:'權限設定'};
 const DEF={stall:'edit',pay:'edit',meter:'edit',jr:'edit',dep:'edit',ct:'edit'};
