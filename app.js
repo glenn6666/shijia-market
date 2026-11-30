@@ -295,10 +295,13 @@ function pay(){const key=Y+'|'+M;let rows=D.pays.filter(p=>(pyAll||String(p.y)+'
 let mtQ='',mtOnly=true,mtTodo=false;
 function meter(){const [my,mm]=MarketCalc.prevYM(Y,M),[py,pm]=MarketCalc.prevYM(my,mm);
  const cur={},prev={};D.meters.forEach(r=>{const k=U(r[0]);if(r[1]==my&&r[2]==mm)cur[k]=r;if(r[1]==py&&r[2]==pm)prev[k]=r;});const lk=new Set((L.meter||[]).map(r=>U(r[0])+'|'+r[1]+'|'+r[2]));
- const RS=readStat(my,mm),todo=k=>RS[k]&&(RS[k].eTodo||RS[k].wTodo||RS[k].phTodo),VS=Object.values(RS);
- const list=D.stalls.filter(s=>!MarketCalc.isOff(s,Y,M)&&(!mtOnly||cur[U(s.id)]||prev[U(s.id)])&&(!mtQ||U(s.id+s.name).includes(U(mtQ)))&&(!mtTodo||todo(U(s.id))));
- const rows=list.map(s=>{const k=U(s.id),c=cur[k]||[s.id,my,mm,0,8,0,8,0,8,0,8,''],p=prev[k]||[0,0,0,0,0,0,0,0,0,0,0,0];
-  const dl=(i)=>MarketCalc.delta(+p[i]||0,+c[i]||0);const x=RS[k]||{},pk=k+'|'+my+'|'+mm,hp=(L.photo||{})[pk]||PQ.has(pk);const tg=(x.eTodo?'<i class="tg e">待抄電</i>':'')+(x.wTodo?'<i class="tg w">待抄水</i>':x.w?'<i class="tg w0">本月抄水</i>':'')+(x.ph?(hp?'<i class="tg p0">📷已拍</i>':'<i class="tg p">📷要拍照</i>'):'');
+ const ever=new Set(D.meters.map(r=>U(r[0])));
+ const hasRead=s=>{const k=U(s.id);return !!(cur[k]||prev[k]||ever.has(k));};
+ const RS=readStat(my,mm),todo=k=>{if(RS[k])return RS[k].eTodo||RS[k].wTodo||RS[k].phTodo;const s=D.stalls.find(x=>U(x.id)===k);return !!(s&&!hasRead(s));},VS=Object.values(RS);
+ const q=s=>!mtQ||U(s.id+s.name).includes(U(mtQ));
+ const list=D.stalls.filter(s=>!MarketCalc.isOff(s,Y,M)&&q(s)&&(!mtOnly||hasRead(s)||mtQ)&&(!mtTodo||todo(U(s.id))));
+ const rows=list.map(s=>{const k=U(s.id),c=cur[k]||[s.id,my,mm,0,8,0,8,0,8,0,8,''],p=prev[k]||[0,0,0,0,0,0,0,0,0,0,0,0],fresh=!cur[k]&&!prev[k]&&!ever.has(k);
+  const dl=(i)=>MarketCalc.delta(+p[i]||0,+c[i]||0);const x=RS[k]||{eTodo:fresh,wTodo:fresh&&MarketCalc.waterDue(s,mm),ph:!!s.ph,phTodo:!!s.ph};const pk=k+'|'+my+'|'+mm,hp=(L.photo||{})[pk]||PQ.has(pk);const tg=(x.eTodo?'<i class="tg e">待抄電</i>':'')+(x.wTodo?'<i class="tg w">待抄水</i>':x.w?'<i class="tg w0">本月抄水</i>':'')+(fresh?'<i class="tg" style="background:#eef;color:#246">尚無上月讀數，可輸入起始讀數</i>':'')+(x.ph?(hp?'<i class="tg p0">📷已拍</i>':'<i class="tg p">📷要拍照</i>'):'');
   const rl=MarketCalc.ruleLabels(s);const rg=rl.length?`<br><i class="tg" style="background:#eef;color:#246">${esc(rl.join('・'))}</i>`:'';
   return `<tr class="${lk.has(pk)?'loc':''}${x.eTodo||x.wTodo||x.phTodo?' todo':''}" data-id="${esc(s.id)}"><td>${esc(s.id)}${tg?'<br>'+tg:''}${rg}</td><td>${esc(s.name)}</td>
   <td class="n">${num(p[3])}</td><td><input data-i="3" value="${c[3]}"></td><td class="n d3">${dl(3)}</td><td><input data-i="4" value="${c[4]}"></td>
@@ -308,6 +311,7 @@ function meter(){const [my,mm]=MarketCalc.prevYM(Y,M),[py,pm]=MarketCalc.prevYM(
  $('#p-meter').innerHTML=`<div class="card"><p>帳單 ${ymTxt()} 用的是 <b>${py}/${pm} → ${my}/${mm}</b> 的讀數差（水電晚一個月），費率取 ${my}/${mm} 那筆。這頁輸入的是 <b>${my} 年 ${mm} 月</b> 的讀數（${mm}/28 抄表）。</p>
  <p class="mtsum">⚡ 電錶全部抄，還沒登記 <b>${VS.filter(v=>v.eTodo).length}</b> 攤　💧 水錶 ${[4,10].includes(mm)?'全部抄':VS.some(v=>v.w)?'每季攤位抄':'本月不用抄'}，還沒登記 <b>${VS.filter(v=>v.wTodo).length}</b> 攤　📷 還沒拍照 <b>${VS.filter(v=>v.phTodo).length}</b> 攤　<span class="muted">（黃底＝還沒抄；「還沒登記」＝本月讀數跟上月一模一樣或沒有讀數）</span></p>
  <div class="row"><input id="mtq" placeholder="攤位／姓名" value="${esc(mtQ)}"><label class="muted"><input type="checkbox" id="mtonly" style="width:auto" ${mtOnly?'checked':''}> 只顯示有抄表的攤位</label><label class="muted"><input type="checkbox" id="mttodo" style="width:auto" ${mtTodo?'checked':''}> 只顯示還沒抄／還沒拍照的</label><button id="mtall">整批存入</button><button class="ghost" id="mtcsv">匯出 CSV</button><span class="muted">${rows.length} 攤</span></div>
+ <p class="muted" style="font-size:12px">新攤若已在「攤位建檔」但還沒抄過表：搜尋攤位編號就會出現，可輸入起始讀數（上月空白視為 0）；或取消勾選「只顯示有抄表的攤位」。尚未建檔的攤位這裡不會出現，請先到攤位建檔新增。</p>
  ${tbl(['攤位','租客','電1上月','電1本月','度數','電1費率','電2上月','電2本月','度數','電2費率','水1上月','水1本月','度數','水1費率','水2上月','水2本月','度數','水2費率',''],rows)}
  <p class="muted" style="font-size:12px">度數照原表：本月−上月；若為負（跳表）＝基數−1−上月＋本月（基數依上月讀數位數 100/1000/10000/100000，少算 1 度照抄）。儲存會取代該攤該月的讀數（原表同攤同月多列會相加）。</p></div>`;
  $('#mtq').onchange=e=>{if(e.target.value===mtQ)return;mtQ=e.target.value;meter();};$('#mtonly').onchange=e=>{mtOnly=e.target.checked;meter();};$('#mttodo').onchange=e=>{mtTodo=e.target.checked;meter();};
