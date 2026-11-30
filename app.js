@@ -230,7 +230,7 @@ function stallOff(){const ol=offList();for(const k of [...rsSel])if(!ol.some(x=>
 function editStall(o,newId){const r=o?o.rent:{};const ymd=Y*100+M;const SS=(o&&D.stalls.find(x=>U(x.id)==U(o.id)))||{};
  openM(`<h2>${o?'編輯攤位 '+esc(o.id):'新增攤位'}</h2><div class="form">${F('e-id','攤位編號',o?o.id:newId)}${F('e-nm','租客姓名（空白＝空攤）',o?o.name:'')}${F('e-tel','電話',o?o.tel:'')}${F('e-note','備註',o?o.note:'')}</div>
  <h3>季節電價（選填，空白＝照水電錶那筆費率）</h3><div class="form">${F('e-es','夏季電費每度（讀數 6–9 月）',SS.eS||'','number')}${F('e-ew','冬季電費每度（讀數 10–5 月）',SS.eW||'','number')}${F('e-ef','自帳單年月起 yyyMM',SS.eFrom||ymd,'number')}</div>
- <h3>抄表與電費折扣</h3><div class="form">${F('e-wq','水錶多久抄一次',MarketCalc.WQN[SS.wq||'h'],null,Object.values(MarketCalc.WQN))}${F('e-ph','電錶要拍照',SS.ph?'要':'不用',null,['不用','要'])}${F('e-ed','電費每月折扣（元，不到就全額折）',SS.eDisc||'','number')}${F('e-edf','折扣自帳單年月起 yyyMM',SS.eDiscFrom||ymd,'number')}</div>
+ <h3>抄表與電費折扣</h3><div class="form">${F('e-wq','水錶多久抄一次',MarketCalc.WQN[SS.wq||'h'],null,Object.values(MarketCalc.WQN))}${F('e-ph','電錶要拍照',SS.ph?'要':'不用',null,['不用','要'])}${F('e-ed','電費每月折扣（元，不到就全額折）',SS.eDisc||'','number')}${F('e-edf','折扣自帳單年月起 yyyMM',SS.eDiscFrom||ymd,'number')}${F('e-frb','第一次抄表視為起始讀數（不計費）',SS.firstReadBase?'是':'否',null,['否','是'])}</div>
  <h3>特殊計費（可維護規則）</h3><div class="form">${F('e-tmp','臨時租標記',SS.tmp?'是':'否',null,['否','是'])}${F('e-efree','用電不另計費（保留度數，電費＝0）',SS.eFree?'是':'否',null,['否','是'])}${F('e-eff','用電不計自帳單年月 yyyMM',SS.eFreeFrom||ymd,'number')}
  ${F('e-wfree','用水不另計費（保留度數，水費＝0）',SS.wFree?'是':'否',null,['否','是'])}${F('e-wff','用水不計自帳單年月 yyyMM',SS.wFreeFrom||ymd,'number')}
  ${F('e-wx','固定加收水費（元）',SS.wExtra||'','number')}${F('e-wxfq','加收頻率',MarketCalc.WXFQ[SS.wExtraFreq||'m']||'每月',null,Object.values(MarketCalc.WXFQ))}${F('e-wxf','加收自帳單年月 yyyMM',SS.wExtraFrom||ymd,'number')}${F('e-wxt','加收迄帳單年月（空白＝不限）',SS.wExtraTo||'','number')}</div>
@@ -238,7 +238,7 @@ function editStall(o,newId){const r=o?o.rent:{};const ymd=Y*100+M;const SS=(o&&D
  <h3>租金（新增一筆攤位更新）</h3><div class="form">${F('e-ym','年月範圍 yyyMM',r.ym&&r.ym>=ymd?r.ym:ymd,'number')}${F('e-type','日租/月租',r.type||'月租',null,['月租','日租'])}${F('e-day','攤位(日租)',r.day||0,'number')}${F('e-mon','攤位(月租)',r.mon||0,'number')}${F('e-ice','冰庫(月租)',r.ice||0,'number')}${F('e-park','停車位租金',r.park||0,'number')}${F('e-cl','清潔費',r.clean||0,'number')}</div>
  <label class="muted" style="font-size:13px"><input type="checkbox" id="e-rent" style="width:auto"> 同時儲存租金變更</label><div class="row" style="margin-top:10px"><button id="e-save">儲存到這台裝置</button></div>`);
  $('#e-save').onclick=async()=>{const id=V('e-id');if(!id)return alert('請填攤位編號');
-  const X={wq:Object.keys(MarketCalc.WQN).find(k=>MarketCalc.WQN[k]==V('e-wq'))||'h',ph:V('e-ph')=='要'?1:0,eDisc:+V('e-ed')||0,eDiscFrom:+V('e-edf')||0,
+  const X={wq:Object.keys(MarketCalc.WQN).find(k=>MarketCalc.WQN[k]==V('e-wq'))||'h',ph:V('e-ph')=='要'?1:0,eDisc:+V('e-ed')||0,eDiscFrom:+V('e-edf')||0,firstReadBase:V('e-frb')=='是'?1:0,
    tmp:V('e-tmp')=='是'?1:0,eFree:V('e-efree')=='是'?1:0,eFreeFrom:+V('e-eff')||0,
    wFree:V('e-wfree')=='是'?1:0,wFreeFrom:+V('e-wff')||0,
    wExtra:+V('e-wx')||0,wExtraFreq:Object.keys(MarketCalc.WXFQ).find(k=>MarketCalc.WXFQ[k]==V('e-wxfq'))||'m',wExtraFrom:+V('e-wxf')||0,wExtraTo:+V('e-wxt')||0};
@@ -301,7 +301,7 @@ function meter(){const [my,mm]=MarketCalc.prevYM(Y,M),[py,pm]=MarketCalc.prevYM(
  const q=s=>!mtQ||U(s.id+s.name).includes(U(mtQ));
  const list=D.stalls.filter(s=>!MarketCalc.isOff(s,Y,M)&&q(s)&&(!mtOnly||hasRead(s)||mtQ)&&(!mtTodo||todo(U(s.id))));
  const rows=list.map(s=>{const k=U(s.id),c=cur[k]||[s.id,my,mm,0,8,0,8,0,8,0,8,''],p=prev[k]||[0,0,0,0,0,0,0,0,0,0,0,0],fresh=!cur[k]&&!prev[k]&&!ever.has(k);
-  const dl=(i)=>MarketCalc.delta(+p[i]||0,+c[i]||0);const x=RS[k]||{eTodo:fresh,wTodo:fresh&&MarketCalc.waterDue(s,mm),ph:!!s.ph,phTodo:!!s.ph};const pk=k+'|'+my+'|'+mm,hp=(L.photo||{})[pk]||PQ.has(pk);const tg=(x.eTodo?'<i class="tg e">待抄電</i>':'')+(x.wTodo?'<i class="tg w">待抄水</i>':x.w?'<i class="tg w0">本月抄水</i>':'')+(fresh?'<i class="tg" style="background:#eef;color:#246">尚無上月讀數，可輸入起始讀數</i>':'')+(x.ph?(hp?'<i class="tg p0">📷已拍</i>':'<i class="tg p">📷要拍照</i>'):'');
+  const sv=k=>MarketCalc.startVal(s,k),dl=(i)=>MarketCalc.delta(+p[i]||0,+c[i]||0,i==3?sv('e1Start'):i==5?sv('e2Start'):i==7?sv('w1Start'):sv('w2Start'));const x=RS[k]||{eTodo:fresh,wTodo:fresh&&MarketCalc.waterDue(s,mm),ph:!!s.ph,phTodo:!!s.ph};const pk=k+'|'+my+'|'+mm,hp=(L.photo||{})[pk]||PQ.has(pk);const tg=(x.eTodo?'<i class="tg e">待抄電</i>':'')+(x.wTodo?'<i class="tg w">待抄水</i>':x.w?'<i class="tg w0">本月抄水</i>':'')+(fresh?'<i class="tg" style="background:#eef;color:#246">尚無上月讀數，可輸入起始讀數</i>':'')+(x.ph?(hp?'<i class="tg p0">📷已拍</i>':'<i class="tg p">📷要拍照</i>'):'');
   const rl=MarketCalc.ruleLabels(s);const rg=rl.length?`<br><i class="tg" style="background:#eef;color:#246">${esc(rl.join('・'))}</i>`:'';
   return `<tr class="${lk.has(pk)?'loc':''}${x.eTodo||x.wTodo||x.phTodo?' todo':''}" data-id="${esc(s.id)}"><td>${esc(s.id)}${tg?'<br>'+tg:''}${rg}</td><td>${esc(s.name)}</td>
   <td class="n">${num(p[3])}</td><td><input data-i="3" value="${c[3]}"></td><td class="n d3">${dl(3)}</td><td><input data-i="4" value="${c[4]}"></td>
@@ -311,7 +311,7 @@ function meter(){const [my,mm]=MarketCalc.prevYM(Y,M),[py,pm]=MarketCalc.prevYM(
  $('#p-meter').innerHTML=`<div class="card"><p>帳單 ${ymTxt()} 用的是 <b>${py}/${pm} → ${my}/${mm}</b> 的讀數差（水電晚一個月），費率取 ${my}/${mm} 那筆。這頁輸入的是 <b>${my} 年 ${mm} 月</b> 的讀數（${mm}/28 抄表）。</p>
  <p class="mtsum">⚡ 電錶全部抄，還沒登記 <b>${VS.filter(v=>v.eTodo).length}</b> 攤　💧 水錶 ${[4,10].includes(mm)?'全部抄':VS.some(v=>v.w)?'每季攤位抄':'本月不用抄'}，還沒登記 <b>${VS.filter(v=>v.wTodo).length}</b> 攤　📷 還沒拍照 <b>${VS.filter(v=>v.phTodo).length}</b> 攤　<span class="muted">（黃底＝還沒抄；「還沒登記」＝本月讀數跟上月一模一樣或沒有讀數）</span></p>
  <div class="row"><input id="mtq" placeholder="攤位／姓名" value="${esc(mtQ)}"><label class="muted"><input type="checkbox" id="mtonly" style="width:auto" ${mtOnly?'checked':''}> 只顯示有抄表的攤位</label><label class="muted"><input type="checkbox" id="mttodo" style="width:auto" ${mtTodo?'checked':''}> 只顯示還沒抄／還沒拍照的</label><button id="mtall">整批存入</button><button class="ghost" id="mtcsv">匯出 CSV</button><span class="muted">${rows.length} 攤</span></div>
- <p class="muted" style="font-size:12px">新攤若已在「攤位建檔」但還沒抄過表：搜尋攤位編號就會出現，可輸入起始讀數（上月空白視為 0）；或取消勾選「只顯示有抄表的攤位」。尚未建檔的攤位這裡不會出現，請先到攤位建檔新增。</p>
+ <p class="muted" style="font-size:12px">新攤若已在「攤位建檔」但還沒抄過表：搜尋攤位編號就會出現，可輸入起始讀數（上月空白視為 0）；或取消勾選「只顯示有抄表的攤位」。已設「第一次抄表視為起始讀數」的攤位，第一筆讀數當基準、該期用量為 0。尚未建檔的攤位這裡不會出現，請先到攤位建檔新增。</p>
  ${tbl(['攤位','租客','電1上月','電1本月','度數','電1費率','電2上月','電2本月','度數','電2費率','水1上月','水1本月','度數','水1費率','水2上月','水2本月','度數','水2費率',''],rows)}
  <p class="muted" style="font-size:12px">度數照原表：本月−上月；若為負（跳表）＝基數−1−上月＋本月（基數依上月讀數位數 100/1000/10000/100000，少算 1 度照抄）。儲存會取代該攤該月的讀數（原表同攤同月多列會相加）。</p></div>`;
  $('#mtq').onchange=e=>{if(e.target.value===mtQ)return;mtQ=e.target.value;meter();};$('#mtonly').onchange=e=>{mtOnly=e.target.checked;meter();};$('#mttodo').onchange=e=>{mtTodo=e.target.checked;meter();};
@@ -324,7 +324,7 @@ function meter(){const [my,mm]=MarketCalc.prevYM(Y,M),[py,pm]=MarketCalc.prevYM(
   if(!ch.length)return toast('沒有修改的讀數');
   if(!confirm(`整批存入 ${my}/${mm} 讀數：共 ${ch.length} 攤有修改。`+(warn.length?`\n\n⚠️ 注意 ${warn.length} 項：\n`+warn.slice(0,20).join('\n')+(warn.length>20?`\n…另 ${warn.length-20} 項`:''):'\n\n沒有發現倒退或歸零。')+'\n\n確定存入？'))return;
   const ks=new Set(ch.map(r=>U(r[0])));L.meter=(L.meter||[]).filter(r=>!(ks.has(U(r[0]))&&r[1]==my&&r[2]==mm)).concat(ch);await saveLocal();toast(`已整批存入 ${ch.length} 攤讀數`);meter();};
- $$('#p-meter tr[data-id]').forEach(tr=>{const id=tr.dataset.id,p=prev[U(id)]||[];tr.oninput=()=>{[3,5,7,9].forEach(i=>tr.querySelector('.d'+i).textContent=MarketCalc.delta(+p[i]||0,+tr.querySelector(`[data-i="${i}"]`).value||0));};
+ $$('#p-meter tr[data-id]').forEach(tr=>{const id=tr.dataset.id,p=prev[U(id)]||[];tr.oninput=()=>{const s=D.stalls.find(x=>U(x.id)==U(id))||{},sv=k=>MarketCalc.startVal(s,k);[3,5,7,9].forEach(i=>tr.querySelector('.d'+i).textContent=MarketCalc.delta(+p[i]||0,+tr.querySelector(`[data-i="${i}"]`).value||0,i==3?sv('e1Start'):i==5?sv('e2Start'):i==7?sv('w1Start'):sv('w2Start')));};
   tr.querySelector('[data-sv]').onclick=async()=>{const c=cur[U(id)];const row=[id,my,mm];for(let i=3;i<=10;i++)row.push(+tr.querySelector(`[data-i="${i}"]`).value||0);row.push(c?c[11]:'');
    const bw=[3,5,7,9].filter(i=>(+p[i]||0)>0&&row[i]<(+p[i]||0)).map(i=>['電1','電2','水1','水2'][(i-3)/2]+` ${p[i]}→${row[i]}`);if(bw.length&&!confirm(`${id} 度數比上月小（會當跳表算）：\n${bw.join('\n')}\n\n確定存入？`))return;
    L.meter=(L.meter||[]).filter(r=>!(U(r[0])==U(id)&&r[1]==my&&r[2]==mm));L.meter.push(row);await saveLocal();toast(id+(syncUrl()?' 讀數已存':' 讀數已存（只存在這台裝置）'));};});}

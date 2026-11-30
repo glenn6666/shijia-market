@@ -8,7 +8,9 @@ const U=s=>String(s||'').toUpperCase();
 const FMT={wide:'Microsoft JhengHei Light'};
 function xr(x){const s=x<0?-1:1;return s*Math.floor(Math.abs(x)+0.5+1e-9);}
 function base(prev){const L=String(prev).length;return L==5?100000:L==4?10000:L==2?100:L==3?1000:0;}
-function delta(p,c,start){if(start&&!(+p)&&+c)p=+start;const d=c-p;return d<0?base(p)-1-p+c:d;}
+function isBaseStart(start){return start==='base'||start===true||start==='first';}
+function startVal(s,key){if(!s)return 0;const v=s[key];return (s.firstReadBase||isBaseStart(v))?'base':v;}
+function delta(p,c,start){if(start&&!(+p)&&+c)p=isBaseStart(start)?+c:+start;const d=c-p;return d<0?base(p)-1-p+c:d;}
 function prevYM(y,m){return m==1?[y-1,12]:[y,m-1];}
 function sumMeter(D,id,y,m){const o=[0,0,0,0,0,0,0,0];D.meters.forEach(r=>{if(U(r[0])==id&&r[1]==y&&r[2]==m)for(let i=0;i<8;i++)o[i]+=+r[3+i]||0;});return o;}
 // 原表 SUMIFS(實收/退金額, 攤位編號, 銷帳年, 銷帳月) − 同條件「押金」
@@ -16,7 +18,7 @@ function paidNoDep(D,id,y,m){let s=0;D.pays.forEach(p=>{if(U(p.st)==id&&String(p
 // 照原表公式計算一攤的所有格子值
 function values(D,o,Y,M,fmt){const id=U(o.id),[my,mm]=prevYM(Y,M),[py,pm]=prevYM(my,mm);
   const a=sumMeter(D,id,py,pm),b=sumMeter(D,id,my,mm);// a=上月讀數與費率（原表費率取上月那筆），b=本月讀數
-  const st0=o.st||{},e1=delta(a[0],b[0],st0.e1Start),e2=delta(a[2],b[2],st0.e2Start),w1=delta(a[4],b[4],st0.w1Start),w2=delta(a[6],b[6],st0.w2Start);
+  const st0=o.st||{},e1=delta(a[0],b[0],startVal(st0,'e1Start')),e2=delta(a[2],b[2],startVal(st0,'e2Start')),w1=delta(a[4],b[4],startVal(st0,'w1Start')),w2=delta(a[6],b[6],startVal(st0,'w2Start'));
   const r=o.rent||{},has=r.ym!=null&&r.ym<=Y*100+M,paid=paidNoDep(D,id,Y,M);
   let elec=o.sr!=null?(e1+e2)*o.sr:e1*a[1]+e2*a[3];let water=w2*a[7]+w1*a[5];
   // 電費每月折扣／用電不另計費；用水不另計費；固定加收水費（calc.js eDisc / isEFree / isWFree / wExtra）

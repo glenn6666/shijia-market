@@ -4,12 +4,15 @@
 const U=s=>String(s||'').toUpperCase();
 function xround(x){var s=x<0?-1:1;return s*Math.floor(Math.abs(x)+0.5+1e-9);}
 function base(prev){var L=String(prev).length;return L==5?100000:L==4?10000:L==2?100:L==3?1000:0;}
-function delta(prev,cur,start){if(start&&!(+prev)&&+cur)prev=+start;var d=cur-prev;return d<0?base(prev)-1-prev+cur:d;}
-// 新錶起始讀數（e1Start／e2Start／w1Start／w2Start）：上月為 0 時視為起始度數，首段用量不含起始本身；之後月份照常
+function isBaseStart(start){return start==='base'||start===true||start==='first';}
+function startVal(s,key){if(!s)return 0;const v=s[key];return (s.firstReadBase||isBaseStart(v))?'base':v;}
+function delta(prev,cur,start){if(start&&!(+prev)&&+cur)prev=isBaseStart(start)?+cur:+start;var d=cur-prev;return d<0?base(prev)-1-prev+cur:d;}
+// 新錶起始讀數（e1Start／e2Start／w1Start／w2Start）：上月為 0 時視為該起始度數，首段用量不含起始本身；之後月份照常
+// firstReadBase 或起始欄為 base：第一次記入的讀數（上月 0）整段當基準，該期用量 0（不限起始剛好 1 度）
 function prevYM(y,m){return m==1?[y-1,12]:[y,m-1];}
 // 合併 原始資料 B 與本機異動 L
 function merge(B,L){L=L||{};const D=Object.assign({},B);
-  const se=L.stall||{};D.stalls=B.stalls.concat(L.stallNew||[]).map(s=>se[U(s.id)]?Object.assign({},s,se[U(s.id)]):s);
+  const se=L.stall||{},have=new Set((B.stalls||[]).map(s=>U(s.id)));D.stalls=B.stalls.concat((L.stallNew||[]).filter(s=>!have.has(U(s.id)))).map(s=>se[U(s.id)]?Object.assign({},s,se[U(s.id)]):s);
   const rk=new Set((L.rent||[]).map(r=>r[0]+'|'+U(r[1])));D.rents=B.rents.filter(r=>!rk.has(r[0]+'|'+U(r[1]))).concat(L.rent||[]);
   const mk=new Set((L.meter||[]).map(r=>U(r[0])+'|'+r[1]+'|'+r[2]));D.meters=B.meters.filter(r=>!mk.has(U(r[0])+'|'+r[1]+'|'+r[2])).concat(L.meter||[]);
   const pd=new Set(L.payDel||[]),pk=new Set((L.pay||[]).map(p=>p.k));D.pays=B.pays.filter(p=>!pd.has(p.k)&&!pk.has(p.k)).concat((L.pay||[]).filter(p=>!pd.has(p.k)));
@@ -41,7 +44,8 @@ function ruleLabels(s){const a=[];if(!s)return a;if(isTmp(s))a.push('臨時租')
   if(+s.wFree)a.push('用水不另計費');
   if(+s.eDisc)a.push('電費折 '+(+s.eDisc)+'/月');if(+s.eS||+s.eW)a.push('季節電價');
   if(+s.wExtra)a.push('加收水費 '+(+s.wExtra)+'（'+(WXFQ[s.wExtraFreq||'m']||s.wExtraFreq)+'）');
-  [['e1','電錶1',s.e1Start],['e2','電錶2',s.e2Start],['w1','水錶1',s.w1Start],['w2','水錶2',s.w2Start]].forEach(x=>{if(+x[2])a.push(x[1]+'起始 '+x[2]+' 度不計');});
+  if(s.firstReadBase||[s.e1Start,s.e2Start,s.w1Start,s.w2Start].some(isBaseStart))a.push('第一次抄表視為起始讀數，不計費');
+  [['e1','電錶1',s.e1Start],['e2','電錶2',s.e2Start],['w1','水錶1',s.w1Start],['w2','水錶2',s.w2Start]].forEach(x=>{if(!isBaseStart(x[2])&&+x[2])a.push(x[1]+'起始 '+x[2]+' 度不計');});
   if(s.wq&&s.wq!='h')a.push(WQN[s.wq]||('水錶 '+s.wq));if(s.ph)a.push('電錶要拍照');return a;}
 // 抄表排程：電錶每月 28 號全部抄；水錶 wq：'h'＝每年 4、10 月（預設），'q'＝每季 1、4、7、10 月，'m'＝每月
 const WQ={h:[4,10],q:[1,4,7,10],m:[1,2,3,4,5,6,7,8,9,10,11,12]},WQN={h:'半年（4、10 月）',q:'每季（1、4、7、10 月）',m:'每月'};
@@ -55,7 +59,7 @@ function compute(D,y,m){y=y||D.ym[0];m=m||D.ym[1];
   // 臨時攤位＝每月重複使用的格子：租客名稱取「該帳單年月的租金紀錄」，已收＝該格當月所有繳費（不比對名稱，名稱每月不同）
   return D.stalls.filter(s=>!isOff(s,y,m)).map(s=>{const id=U(s.id),r=RT[id]||{day:0,mon:0,ice:0,park:0,clean:0},a=A[id]||Z,b=Bm[id]||Z,tp=isTmp(s);
     const s0=s;if(tp&&RT[id])s=Object.assign({},s,{name:RT[id].name||''});
-    const e1=delta(a[0],b[0],s.e1Start),e2=delta(a[2],b[2],s.e2Start),w1=delta(a[4],b[4],s.w1Start),w2=delta(a[6],b[6],s.w2Start),R={e1:b[1],e2:b[3],w1:b[5],w2:b[7]};const sr=seasonRate(s,y,m,mm);if(sr!=null){if(e1||b[1])R.e1=sr;if(e2||b[3])R.e2=sr;}
+    const e1=delta(a[0],b[0],startVal(s,'e1Start')),e2=delta(a[2],b[2],startVal(s,'e2Start')),w1=delta(a[4],b[4],startVal(s,'w1Start')),w2=delta(a[6],b[6],startVal(s,'w2Start')),R={e1:b[1],e2:b[3],w1:b[5],w2:b[7]};const sr=seasonRate(s,y,m,mm);if(sr!=null){if(e1||b[1])R.e1=sr;if(e2||b[3])R.e2=sr;}
     const o={st:s0,id:s.id,name:s.name,tel:s.tel,note:s.note,rent:r,read:{e1:[a[0],b[0],e1],e2:[a[2],b[2],e2],w1:[a[4],b[4],w1],w2:[a[6],b[6],w2]},rate:R,
       elecGross:xround(R.e1*e1+R.e2*e2),sr:sr,waterGross:xround(R.w1*w1+R.w2*w2),hist:hist[id]||[],mY:[my,mm],pY:[py,pm],tmp:tp,rules:ruleLabels(s)};
     o.eDisc=eDisc(s,y,m,o.elecGross);o.eFree=isEFree(s,y,m)?1:0;o.elec=o.eFree?0:o.elecGross-o.eDisc;
@@ -99,5 +103,5 @@ function meterHist(D,id,yms){const k=U(id);yms=yms||allYM(D);const by={},cnt={};
       if(md>0&&o.use>3*md&&o.use-md>=20&&!r.flags.some(f=>(f[0]=='倒退'||f[0]=='跳表')&&f[1].startsWith(nm)))r.flags.push(['暴增',nm+' 用量 '+o.use+' 度，是中位數 '+md+' 的 '+(o.use/md).toFixed(1)+' 倍']);
       const isW=key[0]=='w';if(o.use===0&&o.cur>0&&us.length&&us.filter(x=>x>0).length>=us.length/2&&billed(r.ym)){z++;if(!isW||z==3)r.flags.push(['零用量',nm+(isW?' 連續 3 個月':'')+' 用量 0 但本攤有計租']);}else z=0;});});
   return {rows,meters:used.map(m=>m[0]),names:used.map(m=>m[1])};}
-g.MarketCalc={isOff,eDisc,isEFree,isWFree,wExtra,isTmp,ruleLabels,WXFQ,waterDue,WQ,WQN,isSummer,seasonRate,compute,merge,journal,pnl,xround,delta,prevYM,meterHist,allYM};
+g.MarketCalc={isOff,eDisc,isEFree,isWFree,wExtra,isTmp,ruleLabels,WXFQ,waterDue,WQ,WQN,isSummer,seasonRate,compute,merge,journal,pnl,xround,delta,startVal,isBaseStart,prevYM,meterHist,allYM};
 })(typeof window!=='undefined'?window:globalThis);
