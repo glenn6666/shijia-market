@@ -46,14 +46,14 @@ function html(D,y,m){const g=groups(D,y,m);const rows=g.C.map(c=>c.rows.map(j=>`
   return {g,body:`<div class="jl-pg"><div class="jl-h"><span>年月</span><span>${g.ym}</span><b>流水帳報表</b></div><table class="jl-t"><thead><tr><th>類別</th><th>流水序號</th><th>日期</th><th>明細項目</th><th>經手人</th><th>加總 - 金額計算</th></tr></thead><tbody>${rows}<tr class="tot"><td colspan="5">總計</td><td>${f(g.total)}</td></tr></tbody></table></div>`};}
 G.SJFLedger={html,groups,CSS};
 })(typeof window!=='undefined'?window:globalThis);
-// 票據報表（未到期票據）：付款方式含「票據」、銷帳年月 ≤ 選定月份、票據到期日 ≥ 今天日期；依銷帳年月分組小計
+// 票據報表（未到期票據）：付款方式含「票據」、銷帳年月 ≤ 選定月份、票據到期日 > 今天（本地曆日，不含今天到期、已過期仍不列）；依銷帳年月分組小計
 (function(G){
 const e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function pd(s){const m=/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(String(s||'').trim());if(!m)return null;const d=new Date(+m[1],m[2]-1,+m[3]);
   return d.getMonth()==m[2]-1&&d.getDate()==+m[3]?d:null;}// 格式錯或不存在的日期（如 2026/4/31、2026/815）不列入
 const ds=d=>d.getFullYear()+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getDate()).padStart(2,'0');
-function groups(D,y,m,today){today=today||new Date();const t0=new Date(today.getFullYear(),today.getMonth(),today.getDate());const lim=y*100+m,G={},bad=[];
-  D.pays.forEach(p=>{if(!/票據/.test(p.pay||'')||!p.bill)return;const k=(+p.y)*100+(+p.m);if(!(k<=lim))return;const d=pd(p.bdue);if(!d){if(p.bdue)bad.push(p);return;}if(d<t0)return;
+function groups(D,y,m,today){today=today||new Date();const t0=new Date(today.getFullYear(),today.getMonth(),today.getDate());const lim=y*100+m,G={},bad=[];// 今天與到期日皆用本地年月日，不用 UTC
+  D.pays.forEach(p=>{if(!/票據/.test(p.pay||'')||!p.bill)return;const k=(+p.y)*100+(+p.m);if(!(k<=lim))return;const d=pd(p.bdue);if(!d){if(p.bdue)bad.push(p);return;}if(d<=t0)return;
     (G[k]=G[k]||[]).push(Object.assign({},p,{due:d}));});
   const C=Object.keys(G).sort((a,b)=>a-b).map(k=>({y:Math.floor(k/100),m:k%100,rows:G[k],sum:G[k].reduce((a,p)=>a+(+p.amt||0),0)}));
   return {C,total:C.reduce((a,c)=>a+c.sum,0),today:t0,bad};}

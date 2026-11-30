@@ -33,7 +33,8 @@ function isWFree(s,y,m){if(!s||!+s.wFree)return false;if(s.wFreeFrom&&y*100+m<+s
 // 固定加收水費：wExtra 元，wExtraFrom／wExtraTo＝帳單年月起迄；wExtraFreq：'m'＝每月，'h'＝每年 4、10 月，'h5'＝每年 5、11 月
 const WXFQ={m:'每月',h:'每年 4、10 月',h5:'每年 5、11 月'},WXFQM={m:null,h:[4,10],h5:[5,11]};
 function wExtra(s,y,m){if(!s||!(+s.wExtra>0))return 0;const ymk=y*100+m;if(s.wExtraFrom&&ymk<+s.wExtraFrom)return 0;if(s.wExtraTo&&ymk>+s.wExtraTo)return 0;
-  const fq=s.wExtraFreq||'m',months=WXFQM[fq];if(months&&!months.includes(+m))return 0;return +s.wExtra;}
+  let fq=s.wExtraFreq||'m';if(s.wExtraFreqFrom&&ymk<+s.wExtraFreqFrom)fq=s.wExtraFreqPrev||'h';
+  const months=WXFQM[fq];if(months&&!months.includes(+m))return 0;return +s.wExtra;}
 function isTmp(s){return !!(s&&(+s.tmp||/^臨時/.test(String(s.id||''))));}
 function ruleLabels(s){const a=[];if(!s)return a;if(isTmp(s))a.push('臨時租');if(+s.eFree)a.push('用電不另計費');
   if(+s.wFree)a.push('用水不另計費');
