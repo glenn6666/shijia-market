@@ -111,7 +111,7 @@ function stRow(o,extra){return `<tr class="click" data-id="${esc(o.id)}"><td>${e
 function bindRows(root){$$(root+' tr.click').forEach(t=>t.onclick=e=>{if(e.target.closest('button'))return;card(t.dataset.id);});}
 function sums(){const ar=R.filter(o=>o.ar);return {n:ar.length,due:ar.reduce((a,o)=>a+o.due,0),paid:R.reduce((a,o)=>a+o.paid,0),bal:R.reduce((a,o)=>a+(o.bal||0),0)};}
 // ── 總覽
-function ov(){const s=sums(),pc=s.due?s.paid/s.due*100:0,un=R.filter(o=>o.bal).sort((a,b)=>b.bal-a.bal).slice(0,15);const st={};R.forEach(o=>{if(o.ar||o.paid){const k=status(o);st[k]=(st[k]||0)+1;}});
+function ov(){const s=sums(),pc=s.due?s.paid/s.due*100:0,un=R.filter(o=>o.bal>0).sort((a,b)=>b.bal-a.bal).slice(0,15);const st={};R.forEach(o=>{if(o.ar||o.paid){const k=status(o);st[k]=(st[k]||0)+1;}});
  $('#p-ov').innerHTML=`<div class="kpis"><div class="card kpi">本月應收<div class="v">${fmt(s.due)}</div><div class="s">${s.n} 筆應收攤位・${ymTxt()}</div></div>
  <div class="card kpi">本月已收<div class="v">${fmt(s.paid)}</div><div class="s">依銷帳年月歸月</div></div><div class="card kpi">本月餘款<div class="v">${fmt(s.bal)}</div><div class="s">負數＝溢繳</div></div>
  <div class="card kpi">收款率<div class="v">${pc.toFixed(1)}%</div><div class="bar"><i style="width:${Math.min(pc,100)}%"></i></div></div></div>
