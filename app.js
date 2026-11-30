@@ -316,7 +316,7 @@ function meter(){const [my,mm]=MarketCalc.prevYM(Y,M),[py,pm]=MarketCalc.prevYM(
  <p class="muted" style="font-size:12px">度數照原表：本月−上月；若為負（跳表）＝基數−1−上月＋本月（基數依上月讀數位數 100/1000/10000/100000，少算 1 度照抄）。儲存會取代該攤該月的讀數（原表同攤同月多列會相加）。</p></div>`;
  $('#mtq').onchange=e=>{if(e.target.value===mtQ)return;mtQ=e.target.value;meter();};$('#mtonly').onchange=e=>{mtOnly=e.target.checked;meter();};$('#mttodo').onchange=e=>{mtTodo=e.target.checked;meter();};
  $$('#p-meter [data-phok]').forEach(c=>c.onchange=async()=>{const pk=U(c.closest('tr').dataset.id)+'|'+my+'|'+mm;L.phOk=L.phOk||{};if(c.checked)L.phOk[pk]={t:Date.now(),by:opName()};else delete L.phOk[pk];await saveLocal();toast(c.checked?'已標記本月已拍照':'已取消已拍照');meter();});
- $$('#p-meter [data-ph]').forEach(inp=>inp.onchange=()=>{const tr=inp.closest('tr');if(inp.files[0])takePhoto(tr.dataset.id,my,mm,inp.files[0],tr);inp.value='';});$('#mtcsv').onclick=()=>csv('水電錶登記',meterSheet());
+ $$('#p-meter [data-ph]').forEach(inp=>inp.onchange=()=>{const tr=inp.closest('tr');if(inp.files[0])preparePhoto(tr.dataset.id,my,mm,inp.files[0],tr);inp.value='';});$('#mtcsv').onclick=()=>csv('水電錶登記',meterSheet());
  $('#mtall').onclick=async()=>{const ch=[],warn=[],nm=['電1','電2','水1','水2'];
   $$('#p-meter tr[data-id]').forEach(tr=>{const id=tr.dataset.id,k=U(id),c=cur[k],p=prev[k]||[];const row=[id,my,mm];for(let i=3;i<=10;i++)row.push(+tr.querySelector(`[data-i="${i}"]`).value||0);row.push(c?c[11]:'');
    const old=c||[id,my,mm,0,8,0,8,0,8,0,8];if(![3,4,5,6,7,8,9,10].some(i=>+old[i]!=row[i]))return;ch.push(row);
@@ -331,27 +331,38 @@ function meter(){const [my,mm]=MarketCalc.prevYM(Y,M),[py,pm]=MarketCalc.prevYM(
 // ── 電錶照片：拍照→加日期浮水印→加密→排隊（IndexedDB）→有設定雲端同步就上傳到 Google 雲端硬碟，參照存在 L.photo["攤位|年|月"]
 const PQ=new Map();const PH=window.SJFPhoto;
 async function loadPQ(){try{PQ.clear();(await PH.qAll()||[]).forEach(it=>PQ.set(it.pk,it));}catch(e){}}
-async function takePhoto(id,my,mm,file,tr){if(!PH||!SK)return;toast('照片處理中…');
+async function preparePhoto(id,my,mm,file,tr){
+ const d=PH.exifDate(await file.arrayBuffer())||new Date(),date=PH.fmtDT(d).slice(0,10).replaceAll('/','-');
+ openM(`<h2>${esc(id)} 上傳電錶照片</h2><p>讀數月份：民國 ${my} 年 ${mm} 月。照片會加上您指定的拍攝日期，並加密存到雲端。</p><label for="phdate">拍攝日期</label><input id="phdate" type="date" value="${date}" required><p class="muted">同月份可新增多張照片，原有照片會保留。</p><button id="phupload">加日期並上傳</button>`);
+ $('#phupload').onclick=()=>{const input=$('#phdate');if(!input.reportValidity())return;const date=input.value;$('#phupload').disabled=true;takePhoto(id,my,mm,file,tr,{date});};
+}
+async function takePhoto(id,my,mm,file,tr,opt){if(!PH||!SK)return;toast('照片處理中…');
  try{const g=i=>tr?+tr.querySelector(`[data-i="${i}"]`).value||0:0,lines=[`${id}　${my}/${mm} 讀數`];const e1=g(3),e2=g(5);lines.push('電錶1：'+e1+(e2?'　電錶2：'+e2:''));
-  const r=await PH.stamp(file,lines);const en=await PH.enc(SK.key,r.blob);const pk=U(id)+'|'+my+'|'+mm,ts=PH.fmtDT(r.taken).replace(/\D/g,'');
-  const it={k:pk+'|'+Date.now(),pk,id,y:my,m:mm,name:`${id}_${my}${String(mm).padStart(2,'0')}_${ts}`,iv:en.iv,ct:en.ct,t:r.taken.toISOString(),ex:r.exif,r:[e1,e2]};
+  const r=await PH.stamp(file,lines,opt);const en=await PH.enc(SK.key,r.blob);const pk=U(id)+'|'+my+'|'+mm,ts=PH.fmtDT(r.taken).replace(/\D/g,'');
+  const it={k:pk+'|'+Date.now(),pk,id,y:my,m:mm,name:`${id}_${my}${String(mm).padStart(2,'0')}_${ts}`,iv:en.iv,ct:en.ct,t:r.taken.toISOString(),ex:r.exif,manual:r.manual,r:[e1,e2]};
   await PH.qPut(it);PQ.set(pk,it);const u=URL.createObjectURL(r.blob);
-  openM(`<h2>${esc(id)} 電錶照片</h2><p class="muted">拍照時間 ${PH.fmtDT(r.taken)}${r.exif?'（照片內建時間）':'（照片沒有拍攝時間，用上傳時間）'}・${r.w}×${r.h}・${Math.round(r.blob.size/1024)} KB</p><img src="${u}" style="max-width:100%">
+  openM(`<h2>${esc(id)} 電錶照片</h2><p class="muted">拍照時間 ${PH.fmtDT(r.taken)}${r.manual?'（指定拍攝日期）':r.exif?'（照片內建時間）':'（照片沒有拍攝時間，用上傳時間）'}・${r.w}×${r.h}・${Math.round(r.blob.size/1024)} KB</p><img src="${u}" style="max-width:100%">
   <p id="phst" class="muted">${syncUrl()?'上傳到雲端中…':'⚠️ 還沒設定雲端同步：照片先加密存在這台裝置，設定好同步後會自動上傳。'}</p>`);
   setTimeout(()=>{if(!syncUrl()&&page=='meter')meter();flushPhotos();},300);}catch(e){console.error(e);alert('照片處理失敗：'+(e.message||e));}}
 let phBusy=false;
 async function flushPhotos(){if(!PH||!SE||!syncUrl()||phBusy||!PQ.size)return;if(await photoNeedsMig())return;phBusy=true;
- try{const n=await PH.flush(SE.call,async(it,fid)=>{(L.photo=L.photo||{})[it.pk]={f:fid,t:it.t,r:it.r,ex:it.ex?1:0,n:it.name};PQ.delete(it.pk);});
+ try{const n=await PH.flush(SE.call,async(it,fid)=>{const photos=L.photo=L.photo||{},old=photos[it.pk],ref={f:fid,t:it.t,r:it.r,ex:it.ex?1:0,manual:it.manual?1:0,n:it.name};const album=old?(old.photos||[old]).slice():[];if(!album.some(p=>p.f===fid))album.push(ref);photos[it.pk]={...ref,photos:album};if(PQ.get(it.pk)?.k===it.k)PQ.delete(it.pk);});
   if(n){const e=$('#phst');if(e)e.textContent='✅ 已上傳到雲端';await saveLocal();toast(`已上傳 ${n} 張電錶照片到雲端`);}}
  catch(e){const m=String(e.message||e);const el=$('#phst');if(el)el.textContent='⚠️ 上傳失敗，稍後自動重試：'+(m=='unknown action'?'Apps Script 還是舊版，請照設定說明更新部署（新版本）':m);}
  finally{phBusy=false;}}
-async function showPhoto(pk){const it=PQ.get(pk),ref=(L.photo||{})[pk];let blob;
- try{if(it)blob=await PH.dec(SK.key,it);else if(ref){if(!syncUrl())return alert('要先設定雲端同步才看得到雲端上的照片');toast('從雲端下載照片…');const r=await SE.call({a:'photoGet',id:ref.f});if(!r.ok)throw new Error(r.error);blob=await PH.dec(SK.key,r);}
-  else return;}catch(e){return alert('照片打不開：'+(e.message||e));}
- const [id,y,m]=pk.split('|'),t=it?it.t:ref.t;openM(`<h2>${esc(id)} ${y}/${m} 電錶照片</h2><p class="muted">拍照時間 ${PH.fmtDT(new Date(t))}</p><img src="${URL.createObjectURL(blob)}" style="max-width:100%"><p><button class="sm ghost" id="phback">← 回 ${esc(id)} 資料卡</button></p>`);$('#phback').onclick=()=>card(id);}
+async function showPhoto(pk){const it=PQ.get(pk),ref=(L.photo||{})[pk],refs=ref?(ref.photos||[ref]):[];const [id,y,m]=pk.split('|');
+ if(!it&&!refs.length)return;
+ openM(`<h2>${esc(id)} ${y}/${m} 電錶照片（${refs.length+(it?1:0)} 張）</h2><div id="phgallery"><p>照片讀取中…</p></div><p><button class="sm ghost" id="phback">← 回 ${esc(id)} 資料卡</button></p>`);$('#phback').onclick=()=>card(id);const gallery=$('#phgallery');gallery.innerHTML='';
+ for(const [i,r] of [...refs,...(it?[it]:[])].entries()){
+  const block=document.createElement('div');block.style.marginBottom='20px';gallery.appendChild(block);
+  try{let blob;if(r===it)blob=await PH.dec(SK.key,it);else {if(!syncUrl())throw new Error('要先設定雲端同步才看得到雲端上的照片');const result=await SE.call({a:'photoGet',id:r.f});if(!result.ok)throw new Error(result.error);blob=await PH.dec(SK.key,result);}
+   block.innerHTML=`<p class="muted">第 ${i+1} 張・拍攝日期 ${PH.fmtDT(new Date(r.t)).slice(0,r.manual?10:16)}${r===it?'・待上傳':''}</p><img alt="${esc(id)} 電錶照片 ${i+1}" src="${URL.createObjectURL(blob)}" style="max-width:100%">`;
+  }catch(e){block.textContent='第 '+(i+1)+' 張照片打不開：'+(e.message||e);}
+ }
+}
 function photoHtml(id){const k=U(id)+'|',ks=new Set([...Object.keys(L.photo||{}),...PQ.keys()].filter(x=>x.startsWith(k)));if(!ks.size)return '';
  const rows=[...ks].sort((a,b)=>{const [,ay,am]=a.split('|'),[,by,bm]=b.split('|');return (by*100+ +bm)-(ay*100+ +am);}).map(pk=>{const [,y,m]=pk.split('|'),it=PQ.get(pk),r=it||(L.photo||{})[pk];
-  return `<tr><td>${y}/${m}</td><td>${PH.fmtDT(new Date(r.t))}</td><td class="n">${(r.r||[]).filter(Boolean).join(' / ')}</td><td>${it?'🕒 待上傳（存在這台）':'☁️ 雲端'}</td><td><button class="sm" data-pv="${esc(pk)}">看照片</button></td></tr>`;});
+  return `<tr><td>${y}/${m}</td><td>${PH.fmtDT(new Date(r.t))}</td><td class="n">${(r.r||[]).filter(Boolean).join(' / ')}</td><td>${it?'🕒 待上傳（存在這台）':'☁️ 雲端'}</td><td><button class="sm" data-pv="${esc(pk)}">看照片（${((L.photo||{})[pk]?.photos?.length||((L.photo||{})[pk]?1:0))+(it?1:0)} 張）</button></td></tr>`;});
  return `<h3>電錶照片（${rows.length}）</h3>${tbl(['讀數月份','拍照時間','電錶讀數','存放',''],rows)}`;}
 $('#mbody').addEventListener('click',e=>{const b=e.target.closest('[data-pv]');if(b)showPhoto(b.dataset.pv);});
 // ── 日帳流水帳
