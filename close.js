@@ -36,14 +36,18 @@ function groups(D,y,m){const ym=(y+1911)+'年'+String(m).padStart(2,'0')+'月';c
   J.forEach(j=>(g[j.cat||'(空白)']=g[j.cat||'(空白)']||[]).push(j));const sq=j=>+j.seq||0;
   const C=Object.keys(g).map(k=>({cat:k,rows:g[k].sort((a,b)=>sq(a)-sq(b)),sum:g[k].reduce((a,j)=>a+j.signed,0)})).sort((a,b)=>sq(a.rows[0])-sq(b.rows[0]));
   return {ym,C,total:J.reduce((a,j)=>a+j.signed,0),n:J.length};}
+// 當月 1停／2停／3停總已收：與結帳統計表相同，加總該帳單年月 MarketCalc.compute 的 paid（銷帳年月＝選定月、攤位編號 1停／2停／3停 開頭）
+function parkPaid(D,y,m){const R=MarketCalc.compute(D,y,m);const sum=pre=>R.reduce((s,o)=>s+(String(o.id||'').indexOf(pre)===0?(+o.paid||0):0),0);
+  return {p1:sum('1停'),p2:sum('2停'),p3:sum('3停')};}
 const CSS=`.jl-pg{background:#fff;color:#000;font:10px "Microsoft JhengHei","PMingLiU",sans-serif;width:190mm;margin:0 auto}
 .jl-h{display:flex;gap:6mm;margin-bottom:3mm}.jl-h span{background:#fff2cc;padding:1px 4px}.jl-h b{margin-left:20mm;font-size:13px}
+.jl-park{display:none;gap:6mm;align-items:baseline;margin:0 0 3mm}.jl-park span{background:#fff2cc;padding:1px 4px}.jl-park b{padding:1px 0}
 .jl-t{border-collapse:collapse;width:100%}.jl-t th{background:#dde9f6;border-bottom:1px solid #9bb7d4;text-align:left;padding:1px 3px}
 .jl-t td{padding:0 3px;line-height:1.3}.jl-t td:last-child,.jl-t th:last-child{text-align:right}.jl-t tr.sub td{font-weight:bold;background:#dde9f6}.jl-t tr.tot td{font-weight:bold;border-top:1px solid #9bb7d4;background:#dde9f6}
-@media print{@page{size:A4 portrait;margin:10mm}body *{visibility:hidden}#jlprint,#jlprint *{visibility:visible}#jlprint{position:absolute;left:0;top:0}body[data-pr=cl] #jlprint,body[data-pr=cl] #jlprint *,body[data-pr=bl] #jlprint,body[data-pr=bl] #jlprint *,body[data-pr=ar] #jlprint,body[data-pr=ar] #jlprint *{display:none}thead{display:table-header-group}}`;
-function html(D,y,m){const g=groups(D,y,m);const rows=g.C.map(c=>c.rows.map(j=>`<tr><td>${e(c.cat)}</td><td>${e(j.seq)}</td><td>${e(j.date)}</td><td>${e(j.item)}</td><td>${j.who?e(j.who):'(空白)'}</td><td>${f(j.signed)}</td></tr>`).join('')+`<tr class="sub"><td colspan="5">${e(c.cat)} 合計</td><td>${f(c.sum)}</td></tr>`).join('');
-  return {g,body:`<div class="jl-pg"><div class="jl-h"><span>年月</span><span>${g.ym}</span><b>流水帳報表</b></div><table class="jl-t"><thead><tr><th>類別</th><th>流水序號</th><th>日期</th><th>明細項目</th><th>經手人</th><th>加總 - 金額計算</th></tr></thead><tbody>${rows}<tr class="tot"><td colspan="5">總計</td><td>${f(g.total)}</td></tr></tbody></table></div>`};}
-G.SJFLedger={html,groups,CSS};
+@media print{@page{size:A4 portrait;margin:10mm}body *{visibility:hidden}#jlprint,#jlprint *{visibility:visible}#jlprint{position:absolute;left:0;top:0}body[data-pr=cl] #jlprint,body[data-pr=cl] #jlprint *,body[data-pr=bl] #jlprint,body[data-pr=bl] #jlprint *,body[data-pr=ar] #jlprint,body[data-pr=ar] #jlprint *{display:none}thead{display:table-header-group}.jl-park{display:flex}}`;
+function html(D,y,m){const g=groups(D,y,m),pk=parkPaid(D,y,m);const rows=g.C.map(c=>c.rows.map(j=>`<tr><td>${e(c.cat)}</td><td>${e(j.seq)}</td><td>${e(j.date)}</td><td>${e(j.item)}</td><td>${f(j.signed)}</td></tr>`).join('')+`<tr class="sub"><td colspan="4">${e(c.cat)} 合計</td><td>${f(c.sum)}</td></tr>`).join('');
+  return {g,park:pk,body:`<div class="jl-pg"><div class="jl-h"><span>年月</span><span>${g.ym}</span><b>流水帳報表</b></div><div class="jl-park"><span>1停本月已收</span><b>${f(pk.p1)}</b><span>2停本月已收</span><b>${f(pk.p2)}</b><span>3停本月已收</span><b>${f(pk.p3)}</b></div><table class="jl-t"><thead><tr><th>類別</th><th>流水序號</th><th>日期</th><th>明細項目</th><th>加總 - 金額計算</th></tr></thead><tbody>${rows}<tr class="tot"><td colspan="4">總計</td><td>${f(g.total)}</td></tr></tbody></table></div>`};}
+G.SJFLedger={html,groups,parkPaid,CSS};
 })(typeof window!=='undefined'?window:globalThis);
 // 票據報表（未到期票據）：付款方式含「票據」、銷帳年月 ≤ 選定月份、票據到期日 > 今天（本地曆日，不含今天到期、已過期仍不列）；依銷帳年月分組小計
 (function(G){
