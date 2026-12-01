@@ -40,8 +40,9 @@ function wExtra(s,y,m){if(!s||!(+s.wExtra>0))return 0;const ymk=y*100+m;if(s.wEx
   let fq=s.wExtraFreq||'m';if(s.wExtraFreqFrom&&ymk<+s.wExtraFreqFrom)fq=s.wExtraFreqPrev||'h';
   const months=WXFQM[fq];if(months&&!months.includes(+m))return 0;return +s.wExtra;}
 function isTmp(s){return !!(s&&(+s.tmp||/^臨時/.test(String(s.id||''))));}
-// 臨時租編號：同一帳單月份重複使用臨1、臨2…；月底結帳後下一個月從臨1重新起
+// 臨時租編號以手寫臨N為準。nextTmpNo 只當「新增」時的建議值（該帳單月已使用的最大臨N＋1），可改，也可在同月結帳後從臨1重新開始。
 function tmpNo(id){const m=/^臨時(\d+)$/.exec(String(id||''));return m?+m[1]:0;}
+function parseTmpId(s){const t=String(s||'').trim();const m=/^(?:臨時|臨)?\s*0*(\d+)$/.exec(t);return m?('臨時'+(+m[1])):'';}
 function isTmpUsed(r){return !!(r&&(r[2]||+r[4]||+r[5]||+r[6]||+r[7]||+r[8]));}
 function nextTmpNo(D,y,m){const ymk=y*100+m;let mx=0;(D.rents||[]).forEach(r=>{const n=tmpNo(r[1]);if(n&&+r[0]===ymk&&isTmpUsed(r)&&n>mx)mx=n;});return mx+1;}
 function ruleLabels(s){const a=[];if(!s)return a;if(isTmp(s))a.push('臨時租');if(+s.eFree)a.push('用電不另計費');
@@ -107,5 +108,5 @@ function meterHist(D,id,yms){const k=U(id);yms=yms||allYM(D);const by={},cnt={};
       if(md>0&&o.use>3*md&&o.use-md>=20&&!r.flags.some(f=>(f[0]=='倒退'||f[0]=='跳表')&&f[1].startsWith(nm)))r.flags.push(['暴增',nm+' 用量 '+o.use+' 度，是中位數 '+md+' 的 '+(o.use/md).toFixed(1)+' 倍']);
       const isW=key[0]=='w';if(o.use===0&&o.cur>0&&us.length&&us.filter(x=>x>0).length>=us.length/2&&billed(r.ym)){z++;if(!isW||z==3)r.flags.push(['零用量',nm+(isW?' 連續 3 個月':'')+' 用量 0 但本攤有計租']);}else z=0;});});
   return {rows,meters:used.map(m=>m[0]),names:used.map(m=>m[1])};}
-g.MarketCalc={isOff,eDisc,isEFree,isWFree,wExtra,isTmp,tmpNo,nextTmpNo,ruleLabels,WXFQ,waterDue,WQ,WQN,isSummer,seasonRate,compute,merge,journal,pnl,xround,delta,startVal,isBaseStart,prevYM,meterHist,allYM};
+g.MarketCalc={isOff,eDisc,isEFree,isWFree,wExtra,isTmp,tmpNo,parseTmpId,isTmpUsed,nextTmpNo,ruleLabels,WXFQ,waterDue,WQ,WQN,isSummer,seasonRate,compute,merge,journal,pnl,xround,delta,startVal,isBaseStart,prevYM,meterHist,allYM};
 })(typeof window!=='undefined'?window:globalThis);
