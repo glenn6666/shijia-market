@@ -82,8 +82,11 @@ function setPage(fmt,up){let s=document.getElementById('prtpage');if(!s){s=docum
 const LS=typeof localStorage!=='undefined'?localStorage:{};
 const ST={fmt:LS.sjfPrtFmt||'tri',up:LS.sjfPrtUp=='1'?1:2,q:'',sel:null,ym:'',adj:JSON.parse(LS.sjfPrtAdj||'{"tri":{"x":0,"y":0},"a4":{"x":0,"y":0}}')};
 // 頁面
-function render(ctx){ensureCss();const {D,R,Y,M,el}=ctx;const key=Y+'/'+M;
+function render(ctx){ensureCss();const {D,R:rows,Y,M,el}=ctx;const key=Y+'/'+M;
+  const R=rows.filter(o=>!g.MarketCalc.isTmp(o.st||o));
   if(ST.ym!==key||!ST.sel){ST.ym=key;ST.sel=new Set(R.filter(o=>o.name&&o.ar).map(o=>U(o.id)));}
+  const eligibleIds=new Set(R.map(o=>U(o.id)));
+  for(const id of ST.sel)if(!eligibleIds.has(id))ST.sel.delete(id);
   const list=R.filter(o=>o.name||ST.sel.has(U(o.id)));const q=ST.q.trim().toUpperCase();
   const shown=list.filter(o=>!q||U(o.id).includes(q)||String(o.name).toUpperCase().includes(q));
   const adj=ST.adj[ST.fmt];
