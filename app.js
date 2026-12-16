@@ -134,6 +134,28 @@ function map(){const Lo=P.layout,leg=mapMode=='pay'?Object.keys(COL).map(k=>`<sp
  $$('#p-map [data-mm]').forEach(b=>b.onclick=()=>{mapMode=b.dataset.mm;map();});$$('#p-map .t,#p-map .chip').forEach(c=>c.onclick=()=>card(c.dataset.id));
  $('#mq').addEventListener('compositionend',e=>e.target.dispatchEvent(new Event('input')));$('#mq').oninput=e=>{if(e.isComposing)return;const q=U(e.target.value.trim()).replace(/^A(\d{1,2})$/,(m,n)=>'A'+n.padStart(3,'0'));$$('#p-map .t').forEach(g=>{const o=byId[U(g.dataset.id)],hit=q&&(U(g.dataset.id)==q||(q.length>=2&&o&&U(o.name).includes(q)));g.querySelector('rect').setAttribute('stroke-width',hit?4:.8);g.querySelector('rect').setAttribute('stroke',hit?'#000':ZONE[P.layout.tiles.find(t=>t.id==g.dataset.id).z][1]);if(hit)g.scrollIntoView({block:'center',inline:'center',behavior:'smooth'});});};}
 function txt(s,t,big){const fs=Math.min(t.h*0.55,(t.w-2)/Math.max(String(s).length*0.62,1),big?12:9.5);return `<text x="${t.x+t.w/2}" y="${t.y+t.h/2+fs*0.36}" font-size="${fs.toFixed(1)}" text-anchor="middle" fill="#222">${esc(s)}</text>`;}
+// ── 繳費紀錄：各銷帳年月的電費／水費（只顯示，不改資料與應收算法）
+// 帳單年月 N 的水電＝讀數月份 N-1 對 N-2，直接取 MarketCalc.compute(D,N) 的 elec／water（含多錶合計、新錶起始、折扣、不另計費、加收水費等規則）
+let HFC={},HFM=null,HFG=null;
+function histFeeMaps(){if(HFM)return HFM;HFM={};HFG=new Set();
+ D.meters.forEach(r=>{const k=U(r[0]),ym=r[1]*100+ +r[2];(HFM[k]=HFM[k]||new Set()).add(ym);HFG.add(ym);});return HFM;}
+function histFee(id,y,m){y=+y;m=+m;if(!(y>0&&m>=1&&m<=12))return null;const k=U(id),bk=y*100+m;
+ const rd=m==1?(y-1)*100+12:bk-1,pv=rd%100==1?rd-89:rd-1;histFeeMaps();
+ const has=HFM[k];if(!has||!has.has(rd))return null;// 本攤在該讀數月份沒有讀數 → 無資料
+ if(!HFG.has(pv))return null;// 前一個讀數月份全市場都沒有讀數（資料起始之前），帳單會把上月當 0 → 不顯示推算值
+ if(!HFC[bk]){const o={};MarketCalc.compute(D,y,m).forEach(x=>o[U(x.id)]=x);HFC[bk]=o;}
+ const o=HFC[bk][k];if(o)return o;
+ // 已移除攤位在移除月份之後不在 compute 結果內：暫時拿掉 off 只為顯示，算法相同
+ const sv=D.stalls;try{D.stalls=sv.map(s=>U(s.id)===k&&s.off?Object.assign({},s,{off:undefined}):s);return MarketCalc.compute(D,y,m).find(x=>U(x.id)===k)||null;}finally{D.stalls=sv;}}
+function hfCell(o,kind){if(!o)return '<td class="n hfee" style="color:#8a929c">—</td>';
+ const rd=o.read,rt=o.rate,keys=kind=='e'?['e1','e2']:['w1','w2'],fee=kind=='e'?o.elec:o.water;
+ const ks=keys.filter(k=>rd[k]&&(rd[k][0]||rd[k][1]||rd[k][2]));
+ const use=ks.map(k=>num(rd[k][2])).join('＋'),rates=[...new Set(ks.map(k=>rt[k]).filter(x=>x))];
+ let sub=ks.length?use+'度'+(rates.length?'×'+rates.join('/'):''):'';
+ if(kind=='e'){if(o.eFree)sub+=(sub?'・':'')+'不另計';else if(o.eDisc)sub+=(sub?'・':'')+'折'+num(o.eDisc);}
+ else{if(o.wFree)sub+=(sub?'・':'')+'不另計';else if(o.wExtra)sub+=(sub?'・':'')+'+'+num(o.wExtra);}
+ const tip=ks.map(k=>({e1:'電錶1',e2:'電錶2',w1:'水錶1',w2:'水錶2'})[k]+' '+rd[k][0]+'→'+rd[k][1]+'（'+rd[k][2]+'度×'+rt[k]+'）').join('；')+(kind=='e'&&o.eDisc?'；折 '+o.eDisc:'')+(kind=='w'&&o.wExtra?'；加收 '+o.wExtra:'');
+ return `<td class="n hfee" title="${esc(tip)}">${fmt(fee)}${sub?`<small style="display:block;font-size:11px;color:#6b7480;font-weight:normal">${esc(sub)}</small>`:''}</td>`;}
 // ── 攤位資料卡
 function meterHistHtml(id){const H=MarketCalc.meterHist(D,id);if(!H.rows.length)return photoHtml(id)+`<h3>水電錶紀錄</h3><p class="muted">這個攤位沒有水電讀數。</p>`;
  const lab={e1:['電錶1','電費1'],e2:['電錶2','電費2'],w1:['水錶1','水費1'],w2:['水錶2','水費2']},one=k=>H.meters.filter(x=>x[0]==k[0]).length==1;
@@ -152,7 +174,7 @@ function card(id){const o=byId[U(id)];let h;const par=parentOf(id)||id,fam=[par]
  <div><b>水電讀數月份</b>${o.pY.join('/')} → ${o.mY.join('/')}</div><div><b>特殊計費</b>${(o.rules&&o.rules.length)?o.rules.map(esc).join('、'):'—'}</div>${q('e1','電錶1')}${q('e2','電錶2')}${q('w1','水錶1')}${q('w2','水錶2')}</div>
  <div class="kpis" style="grid-template-columns:repeat(3,1fr);margin:12px 0"><div class="card kpi">本月應收<div class="v" style="font-size:18px">${fmt(o.due)}</div></div><div class="card kpi">本月已收<div class="v" style="font-size:18px">${fmt(o.paid)}</div></div><div class="card kpi">本月餘款<div class="v" style="font-size:18px">${fmt(o.bal)}</div></div></div>
  <div class="row"><button id="c-pay">登記繳費／銷帳</button><button id="c-ed" class="ghost">編輯攤位</button><button id="c-ct" class="ghost">合約書</button></div>
- <h3>繳費紀錄（最近 ${hs.length} 筆／共 ${o.hist.length} 筆）</h3>${tbl(['銷帳年月','日期','姓名','實收','方式','經手人'],hs.map(p=>`<tr class="${p.k[0]=='L'?'loc':''}"><td>${esc(p.y)}/${esc(p.m)}</td><td>${esc(p.d)}</td><td>${esc(p.nm)}</td><td class="n">${fmt(p.amt||0)}</td><td>${esc(p.pay||'')}${p.bill?' #'+esc(p.bill):''}</td><td>${esc(p.who||'')}</td></tr>`))}${meterHistHtml(o.id)}`;
+ <h3>繳費紀錄（最近 ${hs.length} 筆／共 ${o.hist.length} 筆）</h3>${tbl(['銷帳年月','日期','姓名','實收','電費','水費','方式','經手人'],hs.map((p,i)=>{const ym=(+p.y)*100+ +p.m,same=i>0&&((+hs[i-1].y)*100+ +hs[i-1].m)===ym,fo=same?null:histFee(o.id,p.y,p.m);const fc=same?'<td class="n hfee"></td><td class="n hfee"></td>':hfCell(fo,'e')+hfCell(fo,'w');return `<tr class="${p.k[0]=='L'?'loc':''}"><td>${esc(p.y)}/${esc(p.m)}</td><td>${esc(p.d)}</td><td>${esc(p.nm)}</td><td class="n">${fmt(p.amt||0)}</td>${fc}<td>${esc(p.pay||'')}${p.bill?' #'+esc(p.bill):''}</td><td>${esc(p.who||'')}</td></tr>`;}))}<p class="muted" style="font-size:12px;margin:6px 0 0">電費／水費＝該銷帳年月帳單的應收水電費（讀數月份為前一個月，小字為度數×單價）；同一銷帳年月多筆只列一次；「—」＝該月沒有讀數資料。</p>${meterHistHtml(o.id)}`;
  openM(tabs+h);bindFam();$('#c-pay').onclick=()=>payForm(o);$('#c-ed').onclick=()=>editStall(o);if($('#c-ct'))$('#c-ct').onclick=()=>{const ct=stCt(o);go('ct');};}
 function bindFam(){$$('#mbody [data-fam]').forEach(b=>b.onclick=()=>card(b.dataset.fam));}
 function openM(h){$('#mbody').innerHTML=h;$('#modal').hidden=false;}
