@@ -179,14 +179,70 @@ const OLD_CSS=`.pl-pg{background:#fff;color:#000;font:700 19px/1.35 "PMingLiU","
 const $f=v=>(v<0?'-':'')+'$'+Math.abs(Math.round(v)).toLocaleString('en-US');
 function paperBuild(D,y,m){const R=MarketCalc.compute(D,y,m).filter(o=>o.ar);const tmp=o=>/^臨時/.test(o.id);
   const S=(f,w)=>R.filter(w||(()=>1)).reduce((a,o)=>a+(+f(o)||0),0);const [ny,nm]=m==12?[y+1,1]:[y,m+1];
-  const per='('+m+'/15-'+nm+'/14)',o0=R[0]||{mY:[0,0],pY:[0,0]},mp='('+o0.pY[0]+'/'+o0.pY[1]+'~'+o0.mY[0]+'/'+o0.mY[1]+' 抄表)';
-  const inc=[['固定租金收入'+per,S(o=>o.rent.mon,o=>!tmp(o))],['加租租金收入'+per,null],['固定臨時租金收入'+per,S(o=>o.rent.day,o=>!tmp(o))+S(o=>o.rent.day,tmp)],
-    ['臨時租金收入-'+m+'月份',S(o=>o.rent.mon,tmp)],['停車位收入-'+m+'月份',S(o=>o.rent.park)],['清潔費收入'+per,S(o=>o.rent.clean)],
+  const z=n=>String(n).padStart(2,'0');
+  const per='('+m+'/15-'+z(nm)+'/14)',o0=R[0]||{mY:[0,0],pY:[0,0]};
+  // 紙本水電期間：前一次抄表日次日（上上月 29 日）至本次抄表日（上月 28 日）。電錶每月 28 號抄表。
+  const mp='('+o0.pY[1]+'/29-'+o0.mY[1]+'/28)';
+  // 加租＝非停車位、非臨時租攤位上的停車位租金（附在攤位租金上的加租）。停車位收入不含這部分，臨時租的停車仍算停車位收入。
+  const jiazu=o=>!tmp(o)&&!/停/.test(String(o.id));
+  const parkSpace=o=>tmp(o)||/停/.test(String(o.id));
+  const inc=[['固定租金收入'+per,S(o=>o.rent.mon,o=>!tmp(o))],['加租租金收入'+per,S(o=>o.rent.park,jiazu)],['固定臨時租金收入'+per,S(o=>o.rent.day,o=>!tmp(o))+S(o=>o.rent.day,tmp)],
+    ['臨時租租金收入-'+m+'月份',S(o=>o.rent.mon,tmp)],['停車位收入-'+m+'月份',S(o=>o.rent.park,parkSpace)],['清潔費收入'+per,S(o=>o.rent.clean)],
     ['電費收入'+mp,S(o=>o.elec)],['水費收入'+mp,S(o=>o.water)],['冰庫收入'+per,S(o=>o.rent.ice)]];
-  const ym=(y+1911)+'年'+String(m).padStart(2,'0')+'月';const J=MarketCalc.journal(D).filter(j=>j.ym===ym&&(+j.amt||0)!==0).sort((a,b)=>(+a.seq||0)-(+b.seq||0));
-  const oth=J.filter(j=>j.pl==='營業收入').map(j=>[j.item,j.signed]),exp=J.filter(j=>j.pl==='營業支出').map(j=>[j.item,-j.signed]);
+  const ym=(y+1911)+'年'+String(m).padStart(2,'0')+'月';const J=MarketCalc.journal(D).filter(j=>j.ym===ym&&(+j.amt||0)!==0).sort((a,b)=>(+a.seq||0)-(+b.seq||0)||String(a.date).localeCompare(String(b.date)));
+  const dash=s=>String(s||'').replace(/[－–—]/g,'-');
+  const md=d=>{d=String(d||'');return /^\d{8}$/.test(d)?(+d.slice(4,6))+'/'+(+d.slice(6,8)):'';};
+  const person=s=>{const mm=String(s).match(/[（(]([^）)]+)[）)]/);return mm?mm[1]:'';};
+  const personRank=s=>{const p=person(s);const i=['林晉安','十甲發','劉彥伶'].indexOf(p);return i<0?9:i;};
+  const isFixedInt=s=>/定存利息/.test(s);
+  const isBankInt=s=>/存款利息/.test(s)&&!/定存利息/.test(s);
+  const othName=j=>{let s=dash(j.item);
+    if(/^存款利息收入/.test(s))s='銀行'+s;
+    if(s==='亂丟垃圾罰款')s='亂丟垃圾罰款收入';
+    if(/利息/.test(s)){const t=md(j.date);if(t&&!s.endsWith(t))s+=t;}
+    return s;};
+  const expName=j=>{let s=dash(j.item);
+    s=s.replace(/&/g,'及').replace(/、/g,'.');
+    s=s.replace(/租賃補充健保費/g,'租賃補充健保保費');
+    if(/東勢子段20-35地號全部租金/.test(s)&&!/支出/.test(s))s=s.replace('全部租金','全部租金支出');
+    if(/東勢子段20-35地號全部租金支出/.test(s)&&!/停車場/.test(s))s+='（停車場）';
+    if(/^電費-十甲路71號(?!\d|1F|2F)/.test(s))s=s.replace('十甲路71號','十甲路71號1F');
+    if(/^電費-十甲路61號(?!\d|1F|2F)/.test(s))s=s.replace('十甲路61號','十甲路61號1F');
+    return s;};
+  const othRows=J.filter(j=>j.pl==='營業收入').map((j,i)=>({j,i,name:othName(j),amt:j.signed}));
+  const othRank=r=>isFixedInt(r.j.item)?0:isBankInt(r.j.item)?1:2;
+  const bankRank=s=>{const p=person(s);const i=['十甲發','林晉安','劉彥伶'].indexOf(p);return i<0?9:i;};
+  othRows.sort((a,b)=>othRank(a)-othRank(b)||((othRank(a)===0)?(personRank(a.j.item)-personRank(b.j.item)):othRank(a)===1?(bankRank(a.j.item)-bankRank(b.j.item)):0)||String(a.j.date).localeCompare(String(b.j.date))||(+a.j.seq||0)-(+b.j.seq||0)||a.i-b.i);
+  const expRank=s=>{s=dash(s);
+    if(/租金支出|地號全部租金/.test(s)&&!/^電費|^水費/.test(s)){
+      if(/東光路136/.test(s))return 10;
+      if(/東勢子段/.test(s))return 11;
+      if(/東光路130/.test(s))return 12;
+      if(/東光路120/.test(s))return 13;
+      return 14;}
+    if(/^電費/.test(s)){
+      if(/101-7號2[-～~]4F/.test(s))return 20;
+      if(/101-9號/.test(s))return 21;
+      if(/十甲路71號/.test(s))return 22;
+      if(/東光路120號/.test(s))return 23;
+      if(/十甲路61號/.test(s))return 24;
+      if(/101-7號1F/.test(s))return 25;
+      return 26;}
+    if(/^薪資費用/.test(s))return 30;
+    if(/^勞保保費/.test(s))return 31;
+    if(/^健保保費/.test(s))return 32;
+    if(/^勞退提繳/.test(s))return 33;
+    if(/市場消防申報/.test(s))return 34;
+    if(/^網路費/.test(s))return 35;
+    if(/^電話費/.test(s))return 36;
+    return 50;};
+  const expRows=J.filter(j=>j.pl==='營業支出').map((j,i)=>({j,i,name:expName(j),amt:-j.signed,rank:expRank(j.item)}));
+  expRows.sort((a,b)=>a.rank-b.rank||String(a.j.date).localeCompare(String(b.j.date))||(+a.j.seq||0)-(+b.j.seq||0)||a.i-b.i);
+  const merge=rows=>{const out=[],ix={};for(const r of rows){if(ix[r.name]!=null){out[ix[r.name]][1]+=+r.amt||0;}else{ix[r.name]=out.length;out.push([r.name,+r.amt||0]);}}return out;};
+  const oth=othRows.map(r=>[r.name,r.amt]);
+  const exp=merge(expRows);
   const sum=a=>a.reduce((s,x)=>s+(+x[1]||0),0);const ti=sum(inc)+sum(oth),te=sum(exp);
-  return {title:'民國'+y+'年'+m+'月15日至'+ny+'年'+nm+'月14日',inc,oth,exp,ti,te,net:ti-te,ym};}
+  return {title:'民國'+y+'年'+z(m)+'月15日至'+ny+'年'+z(nm)+'月14日',inc,oth,exp,ti,te,net:ti-te,ym};}
 function paperHtml(D,y,m){const b=paperBuild(D,y,m);const L=a=>a.map(([k,v])=>`<tr class="l"><td>${e(k)}</td><td class="a">${v==null?'':$f(v)}</td></tr>`).join('');
   const [ny,nm]=m==12?[y+1,1]:[y,m+1];const title=`民國${y}年${String(m).padStart(2,'0')}月15日至${ny}年${String(nm).padStart(2,'0')}月14日`;
   return `<div class="pl-pg"><h2>損益表</h2><div class="per">${title}</div><table class="pl-t"><tr class="sec"><td colspan=2>收益：</td></tr><tr class="h"><td colspan=2>營業收入</td></tr>${L(b.inc)}
