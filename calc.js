@@ -62,6 +62,8 @@ function ruleLabels(s){const a=[];if(!s)return a;if(isTmp(s))a.push('臨時租')
 const WQ={h:[4,10],q:[1,4,7,10],m:[1,2,3,4,5,6,7,8,9,10,11,12]},WQN={h:'半年（4、10 月）',q:'每季（1、4、7、10 月）',m:'每月'};
 function waterDue(s,mm){return (WQ[(s&&s.wq)||'h']||WQ.h).includes(+mm);}
 function isOff(s,y,m){return !!(s&&s.off&&+s.off<=y*100+m);}
+// 已收款比對：加總「攤位＋目前承租人」與「攤位＋當月承租人」的繳款；姓名相同（不分大小寫）時只算一次，不重複計算
+function paidEither(paid,id,cur,mon){const a=U(cur),b=U(mon||'');let v=paid[id+'|'+a]||0;if(b&&b!==a)v+=paid[id+'|'+b]||0;return v;}
 function compute(D,y,m){y=y||D.ym[0];m=m||D.ym[1];
   const [my,mm]=prevYM(y,m),[py,pm]=prevYM(my,mm);// 水電本月=帳單上月，水電上月=帳單上上月；費率取水電本月
   const A=meterMap(D,py,pm),Bm=meterMap(D,my,mm),RT=periodRents(D,y*100+m),Z=[0,0,0,0,0,0,0,0];
@@ -75,7 +77,7 @@ function compute(D,y,m){y=y||D.ym[0];m=m||D.ym[1];
     const o={st:s0,id:s.id,name:s.name,tel:s.tel,note:s.note,rent:r,read:{e1:[a[0],b[0],e1],e2:[a[2],b[2],e2],w1:[a[4],b[4],w1],w2:[a[6],b[6],w2]},rate:R,
       elecGross:xround(R.e1*e1+R.e2*e2),sr:sr,waterGross:xround(R.w1*w1+R.w2*w2),hist:hist[id]||[],mY:[my,mm],pY:[py,pm],tmp:tp,rules:ruleLabels(s)};
     o.eDisc=eDisc(s,y,m,o.elecGross);o.eFree=isEFree(s,y,m)?1:0;o.elec=o.eFree?0:o.elecGross-o.eDisc;
-    o.wExtra=wExtra(s,y,m);o.wFree=isWFree(s,y,m)?1:0;o.water=o.wFree?0:o.waterGross+o.wExtra;o.paid=tp?(paidId[id]||0):(paid[id+'|'+U(s.name)]||0);
+    o.wExtra=wExtra(s,y,m);o.wFree=isWFree(s,y,m)?1:0;o.water=o.wFree?0:o.waterGross+o.wExtra;o.paid=tp?(paidId[id]||0):paidEither(paid,id,s.name,RT[id]&&RT[id].name);// 固定攤位：目前承租人或當月承租人（當月租金紀錄姓名）的繳款都算已收；兩者相同只算一次（2026-12-28 使用者決定）
     if(!s.name){o.due=null;o.bal=null;o.ar=false;return o;}
     o.due=xround(r.mon+r.ice+r.park+r.clean+r.day)+o.elec+o.water;o.bal=o.due-o.paid;o.ar=o.due!==0;return o;});}
 // 日帳流水帳：D 損益項目、I 年月、K 金額計算
