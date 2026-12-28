@@ -21,10 +21,12 @@ function merge(B,L){L=L||{};const D=Object.assign({},B);
   const pd=new Set(L.payDel||[]),pk=new Set((L.pay||[]).map(p=>p.k));D.pays=B.pays.filter(p=>!pd.has(p.k)&&!pk.has(p.k)).concat((L.pay||[]).filter(p=>!pd.has(p.k)));
   const jd=new Set(L.jrDel||[]);D.jr=B.jr.filter(p=>!jd.has(p.k)).concat((L.jr||[]).filter(p=>!jd.has(p.k)));
   return D;}
+// 臨時租格子（編號以「臨時」開頭）：只取「帳單年月＝該筆租金年月」的租金紀錄，以前月份的臨時租不帶入之後月份（2026-12-28 使用者指定）。
+function isTmpSlot(id){return /^臨時/.test(String(id||''));}
 // 租金：取「年月範圍 ≤ 帳單年月」的最新一筆（當期租金）；若該攤在帳單年月（含）之前沒有任何租金紀錄，月租算 0（水電照算）。
 // 對最新一期（115/4）結果與原表 02 J–N 相同。
 function periodRents(D,ymk){const R={},F={};const mk=r=>({ym:r[0],name:r[2],type:r[3],day:r[4],mon:r[5],ice:r[6],park:r[7],clean:r[8]});
-  D.rents.forEach(r=>{const k=U(r[1]);if(!F[k]||r[0]>F[k].ym)F[k]=mk(r);if(r[0]<=ymk&&(!R[k]||r[0]>R[k].ym))R[k]=mk(r);});
+  D.rents.forEach(r=>{const k=U(r[1]);if(!F[k]||r[0]>F[k].ym)F[k]=mk(r);if(isTmpSlot(k)){if(r[0]==ymk&&!R[k])R[k]=mk(r);}else if(r[0]<=ymk&&(!R[k]||r[0]>R[k].ym))R[k]=mk(r);});
   return R;}
 function meterMap(D,y,m){const M={};D.meters.forEach(r=>{if(r[1]==y&&r[2]==m){const k=U(r[0]),o=M[k]||(M[k]=[0,0,0,0,0,0,0,0]);for(let i=0;i<8;i++)o[i]+=+r[3+i]||0;}});return M;}
 // 已移除攤位：s.off＝自哪個帳單年月(yyyMM)起不再列入；之前月份照舊計算
@@ -67,7 +69,7 @@ function compute(D,y,m){y=y||D.ym[0];m=m||D.ym[1];
   D.pays.forEach(p=>{const st=U(p.st);(hist[st]=hist[st]||[]).push(p);if(String(p.y)+'|'+String(p.m)===pk){const k=st+'|'+U(p.nm),a=+p.amt||0;paid[k]=(paid[k]||0)+a;paidId[st]=(paidId[st]||0)+a;}});
   // 臨時攤位＝每月重複使用的格子：租客名稱取「該帳單年月的租金紀錄」，已收＝該格當月所有繳費（不比對名稱，名稱每月不同）
   return D.stalls.filter(s=>!isOff(s,y,m)).map(s=>{const id=U(s.id),r=RT[id]||{day:0,mon:0,ice:0,park:0,clean:0},a=A[id]||Z,b=Bm[id]||Z,tp=isTmp(s);
-    const s0=s;if(tp&&RT[id])s=Object.assign({},s,{name:RT[id].name||''});
+    const s0=s;if(tp&&RT[id])s=Object.assign({},s,{name:RT[id].name||''});else if(isTmpSlot(id)&&!RT[id])s=Object.assign({},s,{name:''});// 臨時租格子本月沒有租金紀錄＝本月沒有這筆臨時租，不用建檔名稱（可能是以前月份的）
     const rY=my*100+mm,rs=k=>mReset(s,k,rY);
     let e1=delta(a[0],b[0],startVal(s,'e1Start')),e2=delta(a[2],b[2],startVal(s,'e2Start')),w1=delta(a[4],b[4],startVal(s,'w1Start')),w2=delta(a[6],b[6],startVal(s,'w2Start'));if(rs('e1')!=null)e1=b[0]-rs('e1');if(rs('e2')!=null)e2=b[2]-rs('e2');if(rs('w1')!=null)w1=b[4]-rs('w1');if(rs('w2')!=null)w2=b[6]-rs('w2');const R={e1:b[1],e2:b[3],w1:b[5],w2:b[7]};const sr=seasonRate(s,y,m,mm);if(sr!=null){if(e1||b[1])R.e1=sr;if(e2||b[3])R.e2=sr;}
     const o={st:s0,id:s.id,name:s.name,tel:s.tel,note:s.note,rent:r,read:{e1:[a[0],b[0],e1],e2:[a[2],b[2],e2],w1:[a[4],b[4],w1],w2:[a[6],b[6],w2]},rate:R,
