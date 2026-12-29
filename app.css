@@ -63,3 +63,10 @@ button.danger{background:#c62828;color:#fff;border-color:#c62828}button:disabled
 .stf{margin-top:8px;gap:10px;font-size:14px}.stf label{display:inline-flex;align-items:center;gap:4px}.stf input[type=checkbox]{width:auto}
 
 .ct-badge{display:inline-block;padding:1px 8px;border-radius:99px;color:#fff;font-size:12px;white-space:nowrap}
+/* 抄表頁：已拍照片按鈕、先帶入上月讀數的框（字大、顏色深，方便長輩看） */
+#p-meter button.tg.pv{font:inherit;font-style:normal;font-size:15px;font-weight:700;color:#063d16;background:#bfe3c6;border:2px solid #1d6b32;border-radius:8px;padding:3px 8px;margin:2px 3px 0 0;cursor:pointer;text-decoration:underline;white-space:nowrap}
+#p-meter button.tg.pv:hover,#p-meter button.tg.pv:focus{background:#9fd4aa;outline:3px solid #1d6b32}
+#p-meter input.pf{border:2px solid #1b4f9c;background:#f3f7ff;color:#000;font-weight:700}
+#p-meter .mtnote{font-size:16px;color:#1a1a1a;background:#eef4ff;border-left:5px solid #1b4f9c;padding:8px 10px;margin:6px 0}
+#phgallery p{font-size:17px;color:#1a1a1a;font-weight:700}
+#mbody h2{font-weight:800}

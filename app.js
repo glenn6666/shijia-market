@@ -329,36 +329,50 @@ function pay(){const key=Y+'|'+M;let rows=D.pays.filter(p=>(pyAll||String(p.y)+'
   if(k[0]=='L'||(L.pay||[]).some(p=>p.k==k))L.pay=(L.pay||[]).filter(p=>p.k!=k);if(k[0]!='L'){L.payDel=L.payDel||[];if(!L.payDel.includes(k))L.payDel.push(k);}await saveLocal();});}
 // ── 水電錶登記
 let mtQ='',mtOnly=true,mtTodo=false;
+// 抄表頁排序：A 區 → 其他英文字母區（B、C…L）→ 十甲 → 新庫 → 東光 → 庫A；各區內依數字自然排序，再依 -1、-2 等子號；其他攤位（停車位、臨時等）放最後並保持原順序
+const MT_ZH=['十甲','新庫','東光','庫A'];
+function meterKey(id){const t=U(id).trim();let m=/^([A-Z]+)(\d+)(.*)$/.exec(t);
+ if(m)return [m[1]==='A'?0:1,m[1],+m[2],m[3]];
+ for(let g=0;g<MT_ZH.length;g++){const z=MT_ZH[g];if(t.startsWith(z)){m=/^(\d+)(.*)$/.exec(t.slice(z.length));return [2+g,'',m?+m[1]:0,m?m[2]:t.slice(z.length)];}}
+ return [9,'',0,''];}
+function meterSort(list){return list.map((s,i)=>[s,i,meterKey(s.id)]).sort((a,b)=>{const x=a[2],y=b[2];
+ if(x[0]!==y[0])return x[0]-y[0];if(x[0]===9)return a[1]-b[1];
+ if(x[1]!==y[1])return x[1]<y[1]?-1:1;if(x[2]!==y[2])return x[2]-y[2];
+ if(x[3]!==y[3]){if(!x[3])return -1;if(!y[3])return 1;return x[3].localeCompare(y[3],'zh-Hant',{numeric:true});}
+ return a[1]-b[1];}).map(a=>a[0]);}
 function meter(){const [my,mm]=MarketCalc.prevYM(Y,M),[py,pm]=MarketCalc.prevYM(my,mm);
  const cur={},prev={};D.meters.forEach(r=>{const k=U(r[0]);if(r[1]==my&&r[2]==mm)cur[k]=r;if(r[1]==py&&r[2]==pm)prev[k]=r;});const lk=new Set((L.meter||[]).map(r=>U(r[0])+'|'+r[1]+'|'+r[2]));
  const ever=new Set(D.meters.map(r=>U(r[0])));
  const hasRead=s=>{const k=U(s.id);return !!(cur[k]||prev[k]||ever.has(k));};
  const RS=readStat(my,mm),todo=k=>{if(RS[k])return RS[k].eTodo||RS[k].wTodo||RS[k].phTodo;const s=D.stalls.find(x=>U(x.id)===k);return !!(s&&!hasRead(s));},VS=Object.values(RS);
  const q=s=>!mtQ||U(s.id+s.name).includes(U(mtQ));
- const list=D.stalls.filter(s=>!MarketCalc.isOff(s,Y,M)&&q(s)&&(!mtOnly||hasRead(s)||mtQ)&&(!mtTodo||todo(U(s.id))));
- const rows=list.map(s=>{const k=U(s.id),c=cur[k]||[s.id,my,mm,0,8,0,8,0,8,0,8,''],p=prev[k]||[0,0,0,0,0,0,0,0,0,0,0,0],fresh=!cur[k]&&!prev[k]&&!ever.has(k);
-  const sv=k=>MarketCalc.startVal(s,k),dl=(i)=>MarketCalc.delta(+p[i]||0,+c[i]||0,i==3?sv('e1Start'):i==5?sv('e2Start'):i==7?sv('w1Start'):sv('w2Start'));const x=RS[k]||{eTodo:fresh,wTodo:fresh&&MarketCalc.waterDue(s,mm),ph:!!s.ph,phTodo:!!s.ph};const pk=k+'|'+my+'|'+mm,hp=(L.photo||{})[pk]||PQ.has(pk);const tg=(x.eTodo?'<i class="tg e">待抄電</i>':'')+(x.wTodo?'<i class="tg w">待抄水</i>':x.w?'<i class="tg w0">本月抄水</i>':'')+(fresh?'<i class="tg" style="background:#eef;color:#246">尚無上月讀數，可輸入起始讀數</i>':'')+(x.ph?(hp?'<i class="tg p0">📷已拍</i>':'<i class="tg p">📷要拍照</i>'):'');
+ const list=meterSort(D.stalls.filter(s=>!MarketCalc.isOff(s,Y,M)&&q(s)&&(!mtOnly||hasRead(s)||mtQ)&&(!mtTodo||todo(U(s.id)))));
+ const rows=list.map(s=>{const k=U(s.id),p=prev[k]||[0,0,0,0,0,0,0,0,0,0,0,0],pf=!cur[k]&&!!prev[k],c=cur[k]||(pf?[s.id,my,mm,p[3],8,p[5],8,p[7],8,p[9],8,'']:[s.id,my,mm,0,8,0,8,0,8,0,8,'']),fresh=!cur[k]&&!prev[k]&&!ever.has(k);
+  const sv=k=>MarketCalc.startVal(s,k),dl=(i)=>MarketCalc.delta(+p[i]||0,+c[i]||0,i==3?sv('e1Start'):i==5?sv('e2Start'):i==7?sv('w1Start'):sv('w2Start'));const x=RS[k]||{eTodo:fresh,wTodo:fresh&&MarketCalc.waterDue(s,mm),ph:!!s.ph,phTodo:!!s.ph};const pk=k+'|'+my+'|'+mm,hp=(L.photo||{})[pk]||PQ.has(pk);const tg=(x.eTodo?'<i class="tg e">待抄電</i>':'')+(x.wTodo?'<i class="tg w">待抄水</i>':x.w?'<i class="tg w0">本月抄水</i>':'')+(fresh?'<i class="tg" style="background:#eef;color:#246">尚無上月讀數，可輸入起始讀數</i>':'')+(x.ph?(hp?`<button type="button" class="tg p0 pv" data-pv="${esc(pk)}" title="點一下看 ${my}/${mm} 的電錶照片">📷已拍・看照片</button>`:'<i class="tg p">📷要拍照</i>'):'');
   const rl=MarketCalc.ruleLabels(s);const rg=rl.length?`<br><i class="tg" style="background:#eef;color:#246">${esc(rl.join('・'))}</i>`:'';
   return `<tr class="${lk.has(pk)?'loc':''}${x.eTodo||x.wTodo||x.phTodo?' todo':''}" data-id="${esc(s.id)}"><td>${esc(s.id)}${tg?'<br>'+tg:''}${rg}</td><td>${esc(s.name)}</td>
-  <td class="n">${num(p[3])}</td><td><input data-i="3" value="${c[3]}"></td><td class="n d3">${dl(3)}</td><td><input data-i="4" value="${c[4]}"></td>
-  <td class="n">${num(p[5])}</td><td><input data-i="5" value="${c[5]}"></td><td class="n d5">${dl(5)}</td><td><input data-i="6" value="${c[6]}"></td>
-  <td class="n">${num(p[7])}</td><td><input data-i="7" value="${c[7]}"></td><td class="n d7">${dl(7)}</td><td><input data-i="8" value="${c[8]}"></td>
-  <td class="n">${num(p[9])}</td><td><input data-i="9" value="${c[9]}"></td><td class="n d9">${dl(9)}</td><td><input data-i="10" value="${c[10]}"></td><td style="white-space:nowrap"><button class="sm" data-sv>存</button>${x.ph||s.ph?` <label class="sm btn ph" title="拍電錶照片（自動加拍照日期）">📷<input type="file" accept="image/*" capture="environment" data-ph hidden></label> <label class="sm" title="照片已在外面拍好（不用上傳）" style="white-space:nowrap"><input type="checkbox" data-phok style="width:auto"${x.ph&&!x.phTodo?' checked':''}${(B.phOk||[]).includes(pk)?' disabled':''}> 本月已拍照</label>`:''}</td></tr>`;});
+  <td class="n">${num(p[3])}</td><td><input data-i="3" value="${c[3]}"${pf?' class="pf" data-pf="1" title="已先帶入上月讀數，尚未儲存；沒變就不用改"':''}></td><td class="n d3">${dl(3)}</td><td><input data-i="4" value="${c[4]}"></td>
+  <td class="n">${num(p[5])}</td><td><input data-i="5" value="${c[5]}"${pf?' class="pf" data-pf="1" title="已先帶入上月讀數，尚未儲存；沒變就不用改"':''}></td><td class="n d5">${dl(5)}</td><td><input data-i="6" value="${c[6]}"></td>
+  <td class="n">${num(p[7])}</td><td><input data-i="7" value="${c[7]}"${pf?' class="pf" data-pf="1" title="已先帶入上月讀數，尚未儲存；沒變就不用改"':''}></td><td class="n d7">${dl(7)}</td><td><input data-i="8" value="${c[8]}"></td>
+  <td class="n">${num(p[9])}</td><td><input data-i="9" value="${c[9]}"${pf?' class="pf" data-pf="1" title="已先帶入上月讀數，尚未儲存；沒變就不用改"':''}></td><td class="n d9">${dl(9)}</td><td><input data-i="10" value="${c[10]}"></td><td style="white-space:nowrap"><button class="sm" data-sv>存</button>${x.ph||s.ph?` <label class="sm btn ph" title="拍電錶照片（自動加拍照日期）">📷<input type="file" accept="image/*" capture="environment" data-ph hidden></label> <label class="sm" title="照片已在外面拍好（不用上傳）" style="white-space:nowrap"><input type="checkbox" data-phok style="width:auto"${x.ph&&!x.phTodo?' checked':''}${(B.phOk||[]).includes(pk)?' disabled':''}> 本月已拍照</label>`:''}</td></tr>`;});
  $('#p-meter').innerHTML=`<div class="card"><p>帳單 ${ymTxt()} 用的是 <b>${py}/${pm} → ${my}/${mm}</b> 的讀數差（水電晚一個月），費率取 ${my}/${mm} 那筆。這頁輸入的是 <b>${my} 年 ${mm} 月</b> 的讀數（${mm}/28 抄表）。</p>
  <p class="mtsum">⚡ 電錶全部抄，還沒登記 <b>${VS.filter(v=>v.eTodo).length}</b> 攤　💧 水錶 ${[4,10].includes(mm)?'全部抄':VS.some(v=>v.w)?'每季攤位抄':'本月不用抄'}，還沒登記 <b>${VS.filter(v=>v.wTodo).length}</b> 攤　📷 還沒拍照 <b>${VS.filter(v=>v.phTodo).length}</b> 攤　<span class="muted">（黃底＝還沒抄；「還沒登記」＝本月讀數跟上月一模一樣或沒有讀數）</span></p>
  <div class="row"><input id="mtq" placeholder="攤位／姓名" value="${esc(mtQ)}"><label class="muted"><input type="checkbox" id="mtonly" style="width:auto" ${mtOnly?'checked':''}> 只顯示有抄表的攤位</label><label class="muted"><input type="checkbox" id="mttodo" style="width:auto" ${mtTodo?'checked':''}> 只顯示還沒抄／還沒拍照的</label><button id="mtall">整批存入</button><button class="ghost" id="mtcsv">匯出 CSV</button><span class="muted">${rows.length} 攤</span></div>
+ <p class="mtnote">本月<b>還沒登記</b>的讀數，已先帶入<b>上月讀數</b>（藍框）。沒變的不用改；按該列「存」或「整批存入」就會把畫面上的讀數存成本月讀數（沒變＝用量 0）。已經登記過的讀數照原樣顯示，不會被上月讀數蓋掉。有「📷已拍・看照片」的可以點開看照片。</p>
  <p class="muted" style="font-size:12px">新攤若已在「攤位建檔」但還沒抄過表：搜尋攤位編號就會出現，可輸入起始讀數（上月空白視為 0）；或取消勾選「只顯示有抄表的攤位」。已設「第一次抄表視為起始讀數」的攤位，第一筆讀數當基準、該期用量為 0。尚未建檔的攤位這裡不會出現，請先到攤位建檔新增。</p>
  ${tbl(['攤位','租客','電1上月','電1本月','度數','電1費率','電2上月','電2本月','度數','電2費率','水1上月','水1本月','度數','水1費率','水2上月','水2本月','度數','水2費率',''],rows)}
  <p class="muted" style="font-size:12px">度數照原表：本月−上月；若為負（跳表）＝基數−1−上月＋本月（基數依上月讀數位數 100/1000/10000/100000，少算 1 度照抄）。儲存會取代該攤該月的讀數（原表同攤同月多列會相加）。</p></div>`;
  $('#mtq').onchange=e=>{if(e.target.value===mtQ)return;mtQ=e.target.value;meter();};$('#mtonly').onchange=e=>{mtOnly=e.target.checked;meter();};$('#mttodo').onchange=e=>{mtTodo=e.target.checked;meter();};
  $$('#p-meter [data-phok]').forEach(c=>c.onchange=async()=>{const pk=U(c.closest('tr').dataset.id)+'|'+my+'|'+mm;L.phOk=L.phOk||{};if(c.checked)L.phOk[pk]={t:Date.now(),by:opName()};else delete L.phOk[pk];await saveLocal();toast(c.checked?'已標記本月已拍照':'已取消已拍照');meter();});
  $$('#p-meter [data-ph]').forEach(inp=>inp.onchange=()=>{const tr=inp.closest('tr');if(inp.files[0])preparePhoto(tr.dataset.id,my,mm,inp.files[0],tr);inp.value='';});$('#mtcsv').onclick=()=>csv('水電錶登記',meterSheet());
- $('#mtall').onclick=async()=>{const ch=[],warn=[],nm=['電1','電2','水1','水2'];
+ $('#mtall').onclick=async()=>{const ch=[],warn=[],nm=['電1','電2','水1','水2'];let npf=0;
   $$('#p-meter tr[data-id]').forEach(tr=>{const id=tr.dataset.id,k=U(id),c=cur[k],p=prev[k]||[];const row=[id,my,mm];for(let i=3;i<=10;i++)row.push(+tr.querySelector(`[data-i="${i}"]`).value||0);row.push(c?c[11]:'');
-   const old=c||[id,my,mm,0,8,0,8,0,8,0,8];if(![3,4,5,6,7,8,9,10].some(i=>+old[i]!=row[i]))return;ch.push(row);
+   if(!c){// 本月還沒登記：畫面上是先帶入的上月讀數（或 0），整批存入時一併存成本月讀數
+    if(!(tr.querySelector('input[data-pf]')||[3,4,5,6,7,8,9,10].some(i=>+([0,8,0,8,0,8,0,8][i-3])!=row[i])))return;ch.push(row);npf++;}else{
+   if(![3,4,5,6,7,8,9,10].some(i=>+c[i]!=row[i]))return;ch.push(row);}
    [3,5,7,9].forEach((i,j)=>{const pv=+p[i]||0,cv=row[i];if(cv&&cv<pv)warn.push(`${id} ${nm[j]} 倒退 ${pv}→${cv}（會當跳表算 ${MarketCalc.delta(pv,cv)} 度）`);else if(!cv&&pv)warn.push(`${id} ${nm[j]} 本月 0（上月 ${pv}）`);});});
   if(!ch.length)return toast('沒有修改的讀數');
-  if(!confirm(`整批存入 ${my}/${mm} 讀數：共 ${ch.length} 攤有修改。`+(warn.length?`\n\n⚠️ 注意 ${warn.length} 項：\n`+warn.slice(0,20).join('\n')+(warn.length>20?`\n…另 ${warn.length-20} 項`:''):'\n\n沒有發現倒退或歸零。')+'\n\n確定存入？'))return;
+  if(!confirm(`整批存入 ${my}/${mm} 讀數：共 ${ch.length} 攤`+(npf?`（其中 ${npf} 攤本月還沒登記，會照畫面上先帶入的上月讀數或你改過的讀數存入）`:'有修改')+'。'+(warn.length?`\n\n⚠️ 注意 ${warn.length} 項：\n`+warn.slice(0,20).join('\n')+(warn.length>20?`\n…另 ${warn.length-20} 項`:''):'\n\n沒有發現倒退或歸零。')+'\n\n確定存入？'))return;
   const ks=new Set(ch.map(r=>U(r[0])));L.meter=(L.meter||[]).filter(r=>!(ks.has(U(r[0]))&&r[1]==my&&r[2]==mm)).concat(ch);await saveLocal();toast(`已整批存入 ${ch.length} 攤讀數`);meter();};
  $$('#p-meter tr[data-id]').forEach(tr=>{const id=tr.dataset.id,p=prev[U(id)]||[];tr.oninput=()=>{const s=D.stalls.find(x=>U(x.id)==U(id))||{},sv=k=>MarketCalc.startVal(s,k);[3,5,7,9].forEach(i=>tr.querySelector('.d'+i).textContent=MarketCalc.delta(+p[i]||0,+tr.querySelector(`[data-i="${i}"]`).value||0,i==3?sv('e1Start'):i==5?sv('e2Start'):i==7?sv('w1Start'):sv('w2Start')));};
   tr.querySelector('[data-sv]').onclick=async()=>{const c=cur[U(id)];const row=[id,my,mm];for(let i=3;i<=10;i++)row.push(+tr.querySelector(`[data-i="${i}"]`).value||0);row.push(c?c[11]:'');
@@ -388,7 +402,7 @@ async function flushPhotos(){if(!PH||!SE||!syncUrl()||phBusy||!PQ.size)return;if
  finally{phBusy=false;}}
 async function showPhoto(pk){const it=PQ.get(pk),ref=(L.photo||{})[pk],refs=ref?(ref.photos||[ref]):[];const [id,y,m]=pk.split('|');
  if(!it&&!refs.length)return;
- openM(`<h2>${esc(id)} ${y}/${m} 電錶照片（${refs.length+(it?1:0)} 張）</h2><div id="phgallery"><p>照片讀取中…</p></div><p><button class="sm ghost" id="phback">← 回 ${esc(id)} 資料卡</button></p>`);$('#phback').onclick=()=>card(id);const gallery=$('#phgallery');gallery.innerHTML='';
+ openM(`<h2>${esc(id)} ${y}/${m} 電錶照片（${refs.length+(it?1:0)} 張）</h2><div id="phgallery"><p>照片讀取中…</p></div><p><button class="sm ghost" id="phback">← 回 ${esc(id)} 資料卡</button></p>`);$('#phback').onclick=()=>card(id);const gallery=$('#phgallery');gallery.innerHTML='';if(page==='meter'){const bk=$('#phback');bk.textContent='← 回到抄表頁';bk.onclick=()=>{$('#modal').hidden=true;};}
  for(const [i,r] of [...refs,...(it?[it]:[])].entries()){
   const block=document.createElement('div');block.style.marginBottom='20px';gallery.appendChild(block);
   try{let blob;if(r===it)blob=await PH.dec(SK.key,it);else {if(!syncUrl())throw new Error('要先設定雲端同步才看得到雲端上的照片');const result=await SE.call({a:'photoGet',id:r.f});if(!result.ok)throw new Error(result.error);blob=await PH.dec(SK.key,result);}
@@ -401,6 +415,7 @@ function photoHtml(id){const k=U(id)+'|',ks=new Set([...Object.keys(L.photo||{})
   return `<tr><td>${y}/${m}</td><td>${PH.fmtDT(new Date(r.t))}</td><td class="n">${(r.r||[]).filter(Boolean).join(' / ')}</td><td>${it?'🕒 待上傳（存在這台）':'☁️ 雲端'}</td><td><button class="sm" data-pv="${esc(pk)}">看照片（${((L.photo||{})[pk]?.photos?.length||((L.photo||{})[pk]?1:0))+(it?1:0)} 張）</button></td></tr>`;});
  return `<h3>電錶照片（${rows.length}）</h3>${tbl(['讀數月份','拍照時間','電錶讀數','存放',''],rows)}`;}
 $('#mbody').addEventListener('click',e=>{const b=e.target.closest('[data-pv]');if(b)showPhoto(b.dataset.pv);});
+$('#p-meter').addEventListener('click',e=>{const b=e.target.closest('[data-pv]');if(b)showPhoto(b.dataset.pv);});// 抄表頁「📷已拍・看照片」
 // ── 日帳流水帳
 function jrYM(){return (Y+1911)+'年'+String(M).padStart(2,'0')+'月';}
 function jr(){const J=MarketCalc.journal(D).filter(j=>j.ym==jrYM());const sum=k=>J.filter(j=>j.pl==k).reduce((a,j)=>a+j.signed,0);const cats=Object.keys(B.lk.cat).filter(c=>c!='流水帳類別');
