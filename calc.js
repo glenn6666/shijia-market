@@ -81,8 +81,10 @@ function compute(D,y,m){y=y||D.ym[0];m=m||D.ym[1];
     if(!s.name){o.due=null;o.bal=null;o.ar=false;return o;}
     o.due=xround(r.mon+r.ice+r.park+r.clean+r.day)+o.elec+o.water;o.bal=o.due-o.paid;o.ar=o.due!==0;return o;});}
 // 日帳流水帳：D 損益項目、I 年月、K 金額計算
-function journal(D){const cat=D.lk.cat||{};return D.jr.map(j=>{const pl=j.j==='1'?'收入':j.j==='2'?'支出':(cat[j.cat]||'');const ds=String(j.date||'');
-  return Object.assign({},j,{pl:pl,ym:ds?ds.slice(0,4)+'年'+ds.slice(4,6)+'月':'',signed:/支出$/.test(pl)?-(+j.amt||0):(+j.amt||0)});});}
+function journal(D){const cat=D.lk.cat||{};return D.jr.map(j=>{const pl=j.j==='1'?'收入':j.j==='2'?'支出':(cat[j.cat]||'');const ds=String(j.date||'');const pm=String(j.pym||'');
+  // 歸屬年月：預設依日期；月底結帳後的收支可另設 pym（西元 YYYYMM）指定歸屬年月，日期保留原入帳日（2026-12-30 使用者指示）
+  const ym=/^\d{6}$/.test(pm)?pm.slice(0,4)+'年'+pm.slice(4,6)+'月':(ds?ds.slice(0,4)+'年'+ds.slice(4,6)+'月':'');
+  return Object.assign({},j,{pl:pl,ym:ym,signed:/支出$/.test(pl)?-(+j.amt||0):(+j.amt||0)});});}
 // 損益（應收制）：C2:C9 各項加總 + 流水帳當月營業支出/營業收入
 function pnl(D,y,m){const R=compute(D,y,m).filter(o=>o.ar);const S=k=>R.reduce((a,o)=>a+(+o.rent[k]||0),0);
   const inc={總租金:S('mon'),總清潔費:S('clean'),總停車:S('park'),總冰庫:S('ice'),總臨租:S('day'),總電費:R.reduce((a,o)=>a+o.elec,0),總水費:R.reduce((a,o)=>a+o.water,0)};
