@@ -418,14 +418,55 @@ $('#mbody').addEventListener('click',e=>{const b=e.target.closest('[data-pv]');i
 $('#p-meter').addEventListener('click',e=>{const b=e.target.closest('[data-pv]');if(b)showPhoto(b.dataset.pv);});// 抄表頁「📷已拍・看照片」
 // ── 日帳流水帳
 function jrYM(){return (Y+1911)+'年'+String(M).padStart(2,'0')+'月';}
+// 歸屬年月 pym（西元 YYYYMM）↔ 畫面民國年月（例 116/01）
+const pymRoc=p=>/^\d{6}$/.test(String(p||''))?(+String(p).slice(0,4)-1911)+'/'+String(p).slice(4,6):'';
+function pymParse(s){s=String(s||'').trim().replace(/[年月.]/g,'/').replace(/\/$/,'');if(!s)return '';
+ let m=/^(\d{2,4})\/(\d{1,2})$/.exec(s)||/^(\d{3})(\d{2})$/.exec(s)||/^(\d{4})(\d{2})$/.exec(s);if(!m)return null;let y=+m[1];const mo=+m[2];if(mo<1||mo>12)return null;if(y<1000)y+=1911;return String(y)+String(mo).padStart(2,'0');}
+const jrBase=k=>(B.jr||[]).some(j=>j.k===k);
+const jrEdited=j=>(L.jr||[]).some(x=>x.k===j.k);
+function jrEditForm(k){const ed=D.jr.find(x=>x.k===k);if(!ed)return alert('找不到這筆流水帳');
+ const cats=Object.keys(B.lk.cat).filter(c=>c!='流水帳類別');if(ed.cat&&!cats.includes(ed.cat))cats.push(ed.cat);
+ const ds=String(ed.date||''),d0=/^\d{8}$/.test(ds)?`${ds.slice(0,4)}-${ds.slice(4,6)}-${ds.slice(6,8)}`:'';
+ const jv=ed.j==null?'':String(ed.j),jl={'':'（依類別）','1':'1 收入','2':'2 支出'};if(!(jv in jl))jl[jv]=jv;
+ const byDate=ds?`${+ds.slice(0,4)-1911}/${ds.slice(4,6)}`:'';
+ openM(`<h2>編輯流水帳（序號 ${esc(ed.seq??'')}）</h2><p class="jrhint">流水序號不變。金額填正數。歸屬年月空白＝依日期所屬月份；要算到別的月份才填，例如 116/01。儲存後會寫入修改紀錄，可在「修改紀錄」還原。</p>
+ <div class="form jrform">${F('je-date','日期',d0,'date')}${F('je-cat','類別',ed.cat||'',null,cats)}${F('je-item','明細項目',ed.item||'')}${F('je-amt','金額（正數）',ed.amt??'','number')}${F('je-who','經手人',ed.who||'')}${F('je-memo','備註',ed.memo||'')}
+ <label>損益項目<select id="je-j">${Object.keys(jl).map(x=>`<option value="${esc(x)}" ${x===jv?'selected':''}>${esc(jl[x])}</option>`).join('')}</select></label>
+ <label>歸屬年月（民國，例 116/01）<input id="je-pym" value="${esc(pymRoc(ed.pym))}" placeholder="空白＝依日期${byDate?'（'+byDate+'）':''}"></label></div>
+ <div class="row jrbtns"><button id="je-save">儲存</button><button class="ghost" id="je-cancel">取消</button><button class="danger" id="je-del">刪除這筆</button><span id="je-err" class="err"></span></div>`);
+ $('#je-cancel').onclick=()=>$('#modal').hidden=true;
+ $('#je-save').onclick=async()=>{const err=t=>{$('#je-err').textContent=t;};
+  const date=V('je-date').replace(/-/g,'');if(!/^\d{8}$/.test(date))return err('請填日期');
+  if(!V('je-item'))return err('請填明細項目');
+  if(V('je-amt')===''||isNaN(+V('je-amt')))return err('請填金額');
+  const pym=pymParse(V('je-pym'));if(pym===null)return err('歸屬年月格式不對，請填民國年月，例如 116/01（空白＝依日期）');
+  const nxt=Object.assign({},ed,{date,cat:V('je-cat'),item:V('je-item'),amt:Math.abs(+V('je-amt')),who:V('je-who'),memo:V('je-memo')});
+  const jsel=$('#je-j').value;if(!(jsel===''&&(ed.j==null||ed.j==='')))nxt.j=jsel;// 原本沒填損益項目且仍選「依類別」時，不另外寫入空值
+  delete nxt.pl;delete nxt.ym;delete nxt.signed;
+  ['cat','item','who','memo'].forEach(f=>{if(ed[f]==null&&nxt[f]==='')delete nxt[f];});
+  if(pym)nxt.pym=pym;else delete nxt.pym;
+  const ks=['date','cat','item','amt','who','memo','j','pym'];if(ks.every(f=>String(nxt[f]??'')===String(ed[f]??''))){$('#modal').hidden=true;toast('沒有變更');return;}
+  L.jr=L.jr||[];const i=L.jr.findIndex(x=>x.k===k);if(i>=0)L.jr[i]=nxt;else L.jr.push(nxt);
+  $('#modal').hidden=true;try{await saveLocal();}catch(e){return;}
+  const J=MarketCalc.journal({jr:[nxt],lk:B.lk})[0];toast((syncUrl()?'已更新這筆流水帳':'已更新（只存在這台裝置）')+`，歸屬 ${J.ym}`);};
+ $('#je-del').onclick=()=>jrDelete(k);}
+async function jrDelete(k){const j=D.jr.find(x=>x.k===k);const base=jrBase(k);
+ if(!confirm(`刪除這筆流水帳？\n\n${j?`${j.date}　序號 ${j.seq??''}　${j.item||''}　${num(j.amt)}`:''}\n\n`+(base?'這是原表的紀錄，刪除後會隱藏（修改紀錄可還原）。':'')+'確定刪除？'))return;
+ if(!base||jrEdited({k}))L.jr=(L.jr||[]).filter(x=>x.k!=k);
+ if(base){L.jrDel=L.jrDel||[];if(!L.jrDel.includes(k))L.jrDel.push(k);}
+ $('#modal').hidden=true;try{await saveLocal();}catch(e){return;}toast('已刪除');}
 function jr(){const J=MarketCalc.journal(D).filter(j=>j.ym==jrYM());const sum=k=>J.filter(j=>j.pl==k).reduce((a,j)=>a+j.signed,0);const cats=Object.keys(B.lk.cat).filter(c=>c!='流水帳類別');
- $('#p-jr').innerHTML=`<div class="card"><h3 style="margin-top:0">新增一筆（${jrYM()}）</h3><div class="form">${F('j-date','日期',`${Y+1911}-${String(M).padStart(2,'0')}-01`,'date')}${F('j-cat','類別','現金支出',null,cats)}${F('j-item','明細項目','')}${F('j-amt','金額（正數）','','number')}${F('j-who','經手人','')}${F('j-memo','備註','')}${F('j-j','(1收入/2支出)','',null,['','1','2'])}</div><button id="j-add">新增到這台裝置</button></div>
+ const pymTxt=j=>{const p=pymRoc(j.pym);return p?`<b>${esc(p)}</b>`:`<span class="muted">依日期</span>`;};
+ $('#p-jr').innerHTML=`<div class="card"><h3 style="margin-top:0">新增一筆（${jrYM()}）</h3><div class="form">${F('j-date','日期',`${Y+1911}-${String(M).padStart(2,'0')}-01`,'date')}${F('j-cat','類別','現金支出',null,cats)}${F('j-item','明細項目','')}${F('j-amt','金額（正數）','','number')}${F('j-who','經手人','')}${F('j-memo','備註','')}${F('j-j','(1收入/2支出)','',null,['','1','2'])}<label>歸屬年月（民國，例 116/01）<input id="j-pym" placeholder="空白＝依日期"></label></div><button id="j-add">新增到這台裝置</button></div>
  <div class="card" style="margin-top:12px"><div class="row"><b>${jrYM()}</b><span>營業收入 ${fmt(sum('營業收入')+sum('收入'))}</span><span>營業支出 ${fmt(sum('營業支出')+sum('支出'))}</span><span>淨額 ${fmt(J.reduce((a,j)=>a+j.signed,0))}</span><button class="ghost" id="jcsv">匯出 CSV</button></div>
- ${tbl(['日期','流水序號','類別','損益項目','明細項目','金額','經手人','備註','金額計算',''],J.map(j=>`<tr class="${j.local?'loc':''}"><td>${esc(j.date)}</td><td>${esc(j.seq??'')}</td><td>${esc(j.cat)}</td><td>${esc(j.pl)}</td><td>${esc(j.item)}</td><td class="n">${num(j.amt)}</td><td>${esc(j.who)}</td><td>${esc(j.memo)}</td><td class="n">${num(j.signed)}</td><td><button class="sm ghost" data-jd="${j.k}">刪除</button></td></tr>`))}</div>`;
+ <p class="jrhint">依「歸屬年月」列出；歸屬年月空白的依日期所屬月份。黃底＝本機新增或已修改。按「編輯」可修改內容或歸屬年月。</p>
+ ${tbl(['日期','流水序號','類別','損益項目','明細項目','金額','經手人','備註','金額計算','歸屬年月',''],J.map(j=>`<tr class="${j.local||jrEdited(j)?'loc':''}" data-jk="${esc(j.k)}"><td>${esc(j.date)}</td><td>${esc(j.seq??'')}</td><td>${esc(j.cat)}</td><td>${esc(j.pl)}</td><td>${esc(j.item)}</td><td class="n">${num(j.amt)}</td><td>${esc(j.who)}</td><td>${esc(j.memo)}</td><td class="n">${num(j.signed)}</td><td>${pymTxt(j)}</td><td style="white-space:nowrap"><button class="jrb jred" data-je="${esc(j.k)}">編輯</button> <button class="jrb jrdel" data-jd="${esc(j.k)}">刪除</button></td></tr>`))}</div>`;
  $('#jcsv').onclick=()=>csv('日帳流水帳_'+jrYM(),jrSheet(J));
- $('#j-add').onclick=async()=>{if(!V('j-amt')||!V('j-item'))return alert('請填明細與金額');const seq=Math.max(0,...D.jr.map(j=>+j.seq||0))+1;
-  (L.jr=L.jr||[]).push({k:'L'+Date.now().toString(36),date:V('j-date').replace(/-/g,''),seq,cat:V('j-cat'),item:V('j-item'),amt:Math.abs(+V('j-amt')),who:V('j-who'),memo:V('j-memo'),j:V('j-j'),local:1});await saveLocal();toast(syncUrl()?'已新增':'已新增（只存在這台裝置）');};
- $$('#p-jr [data-jd]').forEach(b=>b.onclick=async()=>{const k=b.dataset.jd;if(!confirm('刪除這筆？'+(k[0]=='L'?'':'（原表紀錄只會在這台裝置隱藏）')))return;if(k[0]=='L')L.jr=L.jr.filter(j=>j.k!=k);else (L.jrDel=L.jrDel||[]).push(k);await saveLocal();});}
+ $('#j-add').onclick=async()=>{if(!V('j-amt')||!V('j-item'))return alert('請填明細與金額');const pym=pymParse(V('j-pym'));if(pym===null)return alert('歸屬年月格式不對，請填民國年月，例如 116/01（空白＝依日期）');const seq=Math.max(0,...D.jr.map(j=>+j.seq||0))+1;
+  const rec={k:'L'+Date.now().toString(36),date:V('j-date').replace(/-/g,''),seq,cat:V('j-cat'),item:V('j-item'),amt:Math.abs(+V('j-amt')),who:V('j-who'),memo:V('j-memo'),j:V('j-j'),local:1};if(pym)rec.pym=pym;
+  (L.jr=L.jr||[]).push(rec);await saveLocal();toast(syncUrl()?'已新增':'已新增（只存在這台裝置）');};
+ $$('#p-jr [data-je]').forEach(b=>b.onclick=()=>jrEditForm(b.dataset.je));
+ $$('#p-jr [data-jd]').forEach(b=>b.onclick=()=>jrDelete(b.dataset.jd));}
 // ── 損益
 function pl(){const el=$('#p-pl');el.innerHTML='';if(window.SJFPL)SJFPL.render({D,Y,M,el});}// 損益表改為原 Excel「損益」樣式的美化版（plrep.js），數字仍取 MarketCalc.pnl
 // ── 未收款

@@ -70,3 +70,14 @@ button.danger{background:#c62828;color:#fff;border-color:#c62828}button:disabled
 #p-meter .mtnote{font-size:16px;color:#1a1a1a;background:#eef4ff;border-left:5px solid #1b4f9c;padding:8px 10px;margin:6px 0}
 #phgallery p{font-size:17px;color:#1a1a1a;font-weight:700}
 #mbody h2{font-weight:800}
+/* 日帳流水帳：編輯／刪除按鈕字大色深（老人家看）2026-12-30 */
+#p-jr button.jrb{font-size:17px;font-weight:800;border-radius:8px;padding:6px 14px;border:2px solid;cursor:pointer;white-space:nowrap}
+#p-jr button.jred{color:#0b2e13;background:#c8e6cc;border-color:#1b5e20}
+#p-jr button.jred:hover,#p-jr button.jred:focus{background:#a5d6ab;outline:3px solid #1b5e20}
+#p-jr button.jrdel{color:#4a0b0b;background:#f6d2cf;border-color:#8e1b1b}
+#p-jr button.jrdel:hover,#p-jr button.jrdel:focus{background:#eeaeaa;outline:3px solid #8e1b1b}
+#p-jr td,#p-jr th{font-size:16px;color:#111}
+.jrhint{font-size:16px;color:#1a1a1a;font-weight:600}
+.jrform label{font-size:17px;font-weight:700;color:#111}.jrform input,.jrform select{font-size:18px;color:#111;font-weight:600}
+.jrbtns button{font-size:18px;font-weight:800}
+#p-jr td:nth-child(8){max-width:300px;white-space:normal;word-break:break-all;font-size:14px}

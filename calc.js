@@ -19,7 +19,7 @@ function merge(B,L){L=L||{};const D=Object.assign({},B);
   const rk=new Set((L.rent||[]).map(r=>r[0]+'|'+U(r[1])));D.rents=B.rents.filter(r=>!rk.has(r[0]+'|'+U(r[1]))).concat(L.rent||[]);
   const mk=new Set((L.meter||[]).map(r=>U(r[0])+'|'+r[1]+'|'+r[2]));D.meters=B.meters.filter(r=>!mk.has(U(r[0])+'|'+r[1]+'|'+r[2])).concat(L.meter||[]);
   const pd=new Set(L.payDel||[]),pk=new Set((L.pay||[]).map(p=>p.k));D.pays=B.pays.filter(p=>!pd.has(p.k)&&!pk.has(p.k)).concat((L.pay||[]).filter(p=>!pd.has(p.k)));
-  const jd=new Set(L.jrDel||[]);D.jr=B.jr.filter(p=>!jd.has(p.k)).concat((L.jr||[]).filter(p=>!jd.has(p.k)));
+  const jd=new Set(L.jrDel||[]),jk=new Set((L.jr||[]).map(j=>j.k));const jo={};(L.jr||[]).forEach(j=>jo[j.k]=j);const jb=new Set(B.jr.map(p=>p.k));D.jr=B.jr.filter(p=>!jd.has(p.k)).map(p=>jk.has(p.k)?jo[p.k]:p).concat((L.jr||[]).filter(p=>!jd.has(p.k)&&!jb.has(p.k)));// L.jr 內與原表同 k 的是「編輯原表流水帳」的覆寫，原地取代原表那筆（順序不變），不會重複（2026-12-30）
   return D;}
 // 臨時租格子（編號以「臨時」開頭）：只取「帳單年月＝該筆租金年月」的租金紀錄，以前月份的臨時租不帶入之後月份（2026-12-28 使用者指定）。
 function isTmpSlot(id){return /^臨時/.test(String(id||''));}
